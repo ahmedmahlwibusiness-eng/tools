@@ -1,9 +1,13 @@
 """قراءة XLSX/CSV إلى سجلات موحدة دون فقد صامت."""
-import csv, io, re
+import csv
+import io
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+
 import openpyxl
+
 from .engine import KNOWN
 
 SYN = {"account": r"رقم الحساب|الحساب التحليلي|الرمز التحليلي|كود الحساب|account\s*(no|code|number)",
@@ -102,7 +106,7 @@ def infer(header, body, cols):
         for i in free():
             if i in dates or share(i, money) <= 0.8: continue
             v = parsed(i, money)[0] if share(i, money) == 1 else []
-            if len(v) > 1 and all(y - x == 1 for x, y in zip(v, v[1:])): continue
+            if len(v) > 1 and all(y - x == 1 for x, y in zip(v, v[1:], strict=False)): continue
             nums.append(i)
         if len(nums) == 1: cols["amount"] = added["amount"] = nums[0]
     return added
@@ -130,9 +134,9 @@ def sheets(filename, data):
         formulas = openpyxl.load_workbook(io.BytesIO(data))
         for ws in values:
             rows = []
-            pairs = zip(ws.iter_rows(values_only=True), formulas[ws.title].iter_rows(values_only=True))
+            pairs = zip(ws.iter_rows(values_only=True), formulas[ws.title].iter_rows(values_only=True), strict=True)
             for n, (vr, fr) in enumerate(pairs, 1):
-                rows.append((n, ["صيغة غير محسوبة" if v is None and str(f).startswith("=") else v for v, f in zip(vr, fr)]))
+                rows.append((n, ["صيغة غير محسوبة" if v is None and str(f).startswith("=") else v for v, f in zip(vr, fr, strict=True)]))
             yield ws.title, rows
     elif filename.lower().endswith(".xls"): yield from xls(data)
     else: raise ValueError("الصيغ المدعومة: xlsx و xls و csv")
@@ -284,7 +288,7 @@ def read(side, filename, data, mapping=None, confirmed=(), transactions=()):
         if not rows: continue
         chosen = chosen_for(side, filename, sheet, mapping)
         try: head, cols, found, inferred = analyze(rows, chosen)
-        except ValueError as e: raise ValueError(f"{filename} {sheet}: {e}")
+        except ValueError as e: raise ValueError(f"{filename} {sheet}: {e}") from e
         if found:
             issues += [dict(x, side=side, file=filename, sheet=sheet) for x in found]; continue
         if head is None:
