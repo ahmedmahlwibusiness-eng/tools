@@ -20,7 +20,7 @@ test('reconcile page loads the Python general matcher after the opening-balance 
   ].map(file => html.indexOf(file));
   assert.ok(order.every(index => index >= 0));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  assert.ok(html.includes('assets/reconcile-python.css?v=2'));
+  assert.ok(html.includes('assets/reconcile-python.css?v=3'));
   assert.ok(!html.includes('assets/reconcile-v237-bridge.js'));
   assert.ok(!html.includes('assets/tools-recon-v237.js'));
   assert.ok(!html.includes('assets/tools-recon.js'));
