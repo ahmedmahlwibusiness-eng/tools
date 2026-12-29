@@ -49,6 +49,8 @@ test('Python general matcher supports multiple uploads, column mapping, review a
   assert.ok(ui.includes('inputB.multiple = true'));
   assert.ok(ui.includes('XLSX أو XLS أو CSV'));
   assert.ok(ui.includes('معاينة الملفات وتعيين الأعمدة'));
+  assert.ok(ui.includes('function scopeKey(file, sheetName)'));
+  assert.ok(ui.includes('var key = scopeKey(file, sheet.sheet)'));
   assert.ok(ui.includes('إعادة المطابقة بعد تصنيف الصفوف'));
   assert.ok(ui.includes('تنزيل تقرير Excel'));
   assert.ok(ui.includes('/api/python/matching/preview'));
