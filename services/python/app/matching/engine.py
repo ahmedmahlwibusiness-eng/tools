@@ -1,11 +1,11 @@
 """محرك المطابقة: المصدر الوحيد للحقيقة."""
 import re
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 from itertools import combinations
-from bisect import bisect_left
 from rapidfuzz import fuzz
 
 KNOWN = set("SAR YER USD EUR AED KWD QAR OMR BHD JOD IQD EGP GBP LBP SYP SDG LYD TND DZD MAD TRY CNY JPY CHF INR".split())
@@ -24,7 +24,7 @@ def components(links):
     for a, b in links:
         g = out.setdefault(root((a + b)[0]), ({}, {}, []))
         g[0].update(dict.fromkeys(a)); g[1].update(dict.fromkeys(b)); g[2].append((a, b))
-    return [(list(a), list(b), l) for a, b, l in out.values()]
+    return [(list(a), list(b), linked_pairs) for a, b, linked_pairs in out.values()]
 
 @dataclass
 class Config:
@@ -46,7 +46,7 @@ def norm(s):
     s = re.sub(r"[\u064B-\u0652\u0640]", "", s.lower()).translate(str.maketrans("أإآةى", "اااهي"))
     return " ".join(w for w in re.findall(r"\w+", s) if w not in {"شركه", "موسسه", "مؤسسه", "co", "ltd"})
 
-AR = dict(zip("بتثجحخدذرزسشصضطظغفقكلمنه", "bttjhkddrzsssdtzgfkklmnh"))
+AR = dict(zip("بتثجحخدذرزسشصضطظغفقكلمنه", "bttjhkddrzsssdtzgfkklmnh", strict=True))
 def bones(s):
     """الحروف الساكنة، لمقارنة الاسم العربي بكتابته اللاتينية."""
     if re.search("[a-z]", s):
@@ -69,7 +69,6 @@ def run(records, cfg, progress=lambda p: None):
     alias = {norm(k): norm(v) for k, v in (cfg.aliases or {}).items()}
     name = lambda r: alias.get(norm(r.name), norm(r.name))
     score = lambda a, b: similarity(name(a), name(b))
-    in_date = lambda a, b: a.date is None and b.date is None or bool(a.date and b.date and abs((a.date - b.date).days) <= cfg.days)
     same_acc = lambda a, b: not (a.account and b.account) or a.account == b.account
 
     def emit(status, a, b, reason):
@@ -82,7 +81,8 @@ def run(records, cfg, progress=lambda p: None):
 
     def one_to_one(rule, reason, confident):
         index = defaultdict(list)
-        for b in free["B"]: index[b.currency].append((value(b), len(index[b.currency]), b))
+        for position, b in enumerate(free["B"]):
+            index[b.currency].append((value(b), position, b))
         for rows in index.values(): rows.sort()
         links = []
         for n, a in enumerate(free["A"]):
