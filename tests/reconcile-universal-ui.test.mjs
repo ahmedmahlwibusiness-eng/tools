@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 test('reconciliation page remains behind the existing rec tool gate and loads the hub', () => {
   const page = read('reconcile.html');
   assert.match(page, /data-tool="rec"/);
-  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=7/);
+  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=8/);
   assert.match(page, /assets\/core\.js\?v=92/);
   assert.match(page, /محرك المطابقة الشامل/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
@@ -19,28 +19,33 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.match(page, /reconcile-page/);
 });
 
-test('reconciliation hub embeds the updated standalone reconciler cleanly', () => {
+test('reconciliation hub embeds the reconciler without ResizeObserver feedback loops', () => {
   const hub = read('assets/tools-reconcile-hub.js');
   assert.match(hub, /محرك المطابقة الشامل/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=5/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=6/);
   assert.match(hub, /tg-universal-reconciler-height/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
+  assert.match(hub, /applyFrameHeight/);
+  assert.doesNotMatch(hub, /new ResizeObserver/, 'hub must not attach a second ResizeObserver to iframe documentElement/body');
   assert.doesNotMatch(hub, /rc-mode-switch|rc-mode-tab|Universal Reconciler v15\.3/);
 });
 
-test('embedded reconciler is direct HTML with security guard, theme sync, formula protection, and valid JS', () => {
+test('embedded reconciler measures main safely, avoids vh feedback, and has valid JS', () => {
   const source = read('assets/reconcile-v15.3/universal-reconciler-v15.3.html');
   assert.match(source, /<h1>محرك المطابقة الشامل<\/h1>/);
   assert.doesNotMatch(source, /Universal Reconciler v15\.3/);
   assert.match(source, /enforceCenterEmbed/);
   assert.match(source, /syncCenterAppearance/);
+  assert.match(source, /measureContentHeight/);
+  assert.match(source, /scheduleEmbeddedHeight/);
   assert.match(source, /tg-universal-reconciler-height/);
   assert.match(source, /protectWorkbookFormulas/);
   assert.match(source, /rowSourceDisplay/);
   assert.match(source, /appendFormalFooter/);
-  assert.match(source, /sideTitleWithFile/);
+  assert.doesNotMatch(source, /max-height:\s*66vh/, 'avoid vh height feedback inside auto-sized iframe');
+  assert.doesNotMatch(source, /heightObserver\.observe\(document\.body\)/, 'observe main instead of body/documentElement');
   for (let i = 1; i <= 5; i++) {
     const oldChunk = path.join(repo, 'assets/reconcile-v15.3/universal-reconciler-v15.3.part0' + i);
     assert.ok(!fs.existsSync(oldChunk), 'legacy gzip chunk should be removed: ' + oldChunk);

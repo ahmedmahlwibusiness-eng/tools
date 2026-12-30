@@ -28,6 +28,37 @@
 
     var universalFrame = null;
     var universalRouteRestore = null;
+    var lastAppliedHeight = 0;
+
+    function applyFrameHeight(rawHeight) {
+      if (!universalFrame) return;
+      var parsed = Number(rawHeight);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      var minH = g.innerWidth <= 700 ? 640 : 720;
+      var nextHeight = Math.max(minH, Math.ceil(parsed + 8));
+      if (Math.abs(nextHeight - lastAppliedHeight) < 2) return;
+      lastAppliedHeight = nextHeight;
+      universalFrame.style.height = nextHeight + 'px';
+    }
+
+    function fitNativeFrame() {
+      try {
+        if (!universalFrame) return;
+        var doc = universalFrame.contentDocument;
+        var win = universalFrame.contentWindow;
+        if (!doc || !win) return;
+        var mainEl = doc.querySelector('main');
+        var cs = doc.body ? win.getComputedStyle(doc.body) : null;
+        var padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 0;
+        var h = mainEl
+          ? Math.ceil(mainEl.getBoundingClientRect().height + padY)
+          : Math.ceil(doc.body ? doc.body.offsetHeight : 0);
+        if (h > 0) {
+          g.requestAnimationFrame(function () { applyFrameHeight(h); });
+        }
+      } catch (_) {}
+    }
+
     function mountUniversal() {
       if (universalFrame) return;
       var originalUrl = g.location.href;
@@ -43,32 +74,17 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'محرك المطابقة الشامل';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=5';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=6';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
-      frame.style.cssText = 'display:block;width:100%;min-height:780px;height:calc(100vh - 96px);border:0;border-radius:0;background:transparent;';
+      frame.style.cssText = 'display:block;width:100%;min-height:720px;height:780px;border:0;border-radius:0;background:transparent;overflow:hidden;';
       frame.addEventListener('load', function () {
-        function fitNativeFrame() {
-          try {
-            var doc = frame.contentDocument;
-            if (!doc) return;
-            var h = Math.max(doc.documentElement ? doc.documentElement.scrollHeight : 0, doc.body ? doc.body.scrollHeight : 0);
-            if (h > 0) frame.style.height = Math.max(780, Math.ceil(h + 24)) + 'px';
-          } catch (_) {}
-        }
         fitNativeFrame();
-        try {
-          var doc = frame.contentDocument;
-          if (doc && typeof ResizeObserver !== 'undefined') {
-            var ro = new ResizeObserver(fitNativeFrame);
-            if (doc.documentElement) ro.observe(doc.documentElement);
-            if (doc.body) ro.observe(doc.body);
-          }
-        } catch (_) {}
       });
       universalFrame = frame;
       view.appendChild(frame);
     }
+
     if (!g.__TGUniversalReconcilerMessageBound) {
       g.__TGUniversalReconcilerMessageBound = true;
       g.addEventListener('message', function (event) {
@@ -77,13 +93,14 @@
         if (!data || data.type !== 'tg-universal-reconciler-height') return;
         var height = Number(data.height);
         if (!Number.isFinite(height)) return;
-        universalFrame.style.height = Math.max(780, Math.ceil(height + 24)) + 'px';
+        g.requestAnimationFrame(function () { applyFrameHeight(height); });
         if (universalRouteRestore && g.location.pathname === universalRouteRestore.canonicalPath) {
           g.history.replaceState(g.history.state, '', universalRouteRestore.originalUrl);
           universalRouteRestore = null;
         }
       });
     }
+
     shell.appendChild(header);
     shell.appendChild(panel);
     root.textContent = '';

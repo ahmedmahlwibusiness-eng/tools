@@ -159,7 +159,7 @@ test('preview renders without an out-of-scope render reference and enables match
 
 test('reconciliation page loads the updated reconciler hub', () => {
   const html = fs.readFileSync(new URL('../reconcile.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=7'));
+  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=8'));
 });
 
 test('async handlers call the render function through the mounted state', () => {

@@ -151,10 +151,12 @@
 :root[data-theme="light"]{color-scheme:light}
 
 *{box-sizing:border-box}
+html,body{height:auto;min-height:0;overflow-x:hidden}
 html{scroll-behavior:smooth}
 body{
   margin:0;
-  padding:clamp(14px,2.4vw,30px);
+  width:100%;
+  padding:clamp(12px,2vw,24px);
   background:var(--bg);
   background-image:
     radial-gradient(ellipse 80% 45% at 85% -10%, rgba(2,132,199,.10), transparent 60%),
@@ -163,7 +165,7 @@ body{
   font:400 14.5px/1.7 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
-main{max-width:1380px;margin:auto}
+main{max-width:1380px;width:100%;margin:0 auto}
 
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar{width:9px;height:9px}
@@ -389,7 +391,8 @@ h3{font-size:.98rem;font-weight:700;margin:14px 0 8px;color:var(--ink)}
   border:1px solid var(--line-strong);
   background:var(--card-elev);
   color:var(--ink);
-  min-width:250px;
+  min-width:min(100%,240px);
+  max-width:100%;
   cursor:pointer;
 }
 #guideBody > p{margin:4px 0 0;color:var(--muted);font-size:.88rem}
@@ -414,7 +417,7 @@ h3{font-size:.98rem;font-weight:700;margin:14px 0 8px;color:var(--ink)}
 /* ===== UPLOAD DROPZONES ===== */
 .files{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(320px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
   gap:16px;
 }
 label.drop{
@@ -615,7 +618,7 @@ button[aria-pressed=true]{
 }
 
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
 
 /* ===== PRE-FLIGHT SHEETS & BOXES ===== */
 .sheet-item{
@@ -657,7 +660,7 @@ button[aria-pressed=true]{
 /* ===== KPIs & CHARTS ===== */
 .kpis{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
   gap:12px;
   margin:14px 0 18px;
 }
@@ -717,7 +720,7 @@ button[aria-pressed=true]{
 .bar-track{height:10px;background:var(--bg);border-radius:999px;overflow:hidden;display:flex}
 .bar-fill{height:100%;border-radius:999px}
 
-.statements{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:10px 0}
+.statements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin:10px 0}
 .stmt-card{
   border:1px solid var(--line);
   border-top:3px solid var(--primary);
@@ -730,7 +733,7 @@ button[aria-pressed=true]{
 /* ===== TABLES ===== */
 .scroll{
   overflow:auto;
-  max-height:66vh;
+  max-height:620px;
   border:1px solid var(--line);
   border-radius:var(--radius-md);
   background:var(--card);
@@ -779,7 +782,7 @@ summary{
 }
 .rule-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
   gap:10px;
   padding:12px;
   background:var(--card);
@@ -4362,20 +4365,58 @@ $('btnTheme').onclick = () => {
   drop.ondragleave = () => drop.classList.remove('drag');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(side, e.dataTransfer.files); };
 });
-function reportEmbeddedHeight(){
+let __lastReportedHeight = 0;
+let __lastReportedWidth = window.innerWidth;
+let __heightTimer = 0;
+
+function measureContentHeight(){
+  const mainEl = document.querySelector('main');
+  const cs = getComputedStyle(document.body);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  if(mainEl){
+    return Math.ceil(mainEl.getBoundingClientRect().height + padY);
+  }
+  return Math.ceil(document.body.offsetHeight || 0);
+}
+
+function reportEmbeddedHeight(force = false){
   try{
     if(window.self === window.top) return;
-    const height = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+    const height = measureContentHeight();
+    if(!Number.isFinite(height) || height <= 0) return;
+    if(!force && Math.abs(height - __lastReportedHeight) < 2) return;
+    __lastReportedHeight = height;
     window.parent.postMessage({type: 'tg-universal-reconciler-height', height}, window.location.origin);
   }catch(_){}
 }
-if(typeof ResizeObserver !== 'undefined'){
-  const heightObserver = new ResizeObserver(() => requestAnimationFrame(reportEmbeddedHeight));
-  heightObserver.observe(document.body);
+
+function scheduleEmbeddedHeight(force = false){
+  if(__heightTimer) clearTimeout(__heightTimer);
+  __heightTimer = setTimeout(() => {
+    __heightTimer = 0;
+    requestAnimationFrame(() => reportEmbeddedHeight(force));
+  }, 32);
 }
-window.addEventListener('load', reportEmbeddedHeight);
-window.addEventListener('resize', reportEmbeddedHeight);
-requestAnimationFrame(reportEmbeddedHeight);
+
+// راقب <main> فقط (وليس html أو body) حتى لا يؤدي تغيير ارتفاع الإطار إلى حلقة ResizeObserver
+if(typeof ResizeObserver !== 'undefined'){
+  const mainTarget = document.querySelector('main');
+  if(mainTarget){
+    const heightObserver = new ResizeObserver(() => scheduleEmbeddedHeight(false));
+    heightObserver.observe(mainTarget);
+  }
+}
+window.addEventListener('load', () => scheduleEmbeddedHeight(true));
+window.addEventListener('resize', () => {
+  if(window.innerWidth !== __lastReportedWidth){
+    __lastReportedWidth = window.innerWidth;
+    scheduleEmbeddedHeight(false);
+  }
+});
+if(document.fonts && document.fonts.ready){
+  document.fonts.ready.then(() => scheduleEmbeddedHeight(false)).catch(() => {});
+}
+scheduleEmbeddedHeight(true);
 </script>
 </body>
 </html>
