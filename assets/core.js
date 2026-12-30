@@ -296,7 +296,7 @@ var FIREBASE_PROJECT_ID=String(C['معرف مشروع Firebase']||'tatwir-aldhaa
 var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.firebaseapp.com').trim();
 var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
 var session=store.get('auth',null),guestSession=null,authSubs=[],loginFlowInProgress=false;
-function loggedIn(){return !!(guestSession&&guestSession.token)||!!(session&&((session.internal===true&&session.token)||session.refresh))}
+function loggedIn(){return !!(session&&((session.internal===true&&session.token)||session.refresh))}
 function saveSession(s){var was=loggedIn(),previousAppearanceAccount=appearanceIdentity();session=s;store.set('auth',s);paintAuth();var nextAppearanceAccount=appearanceIdentity();if(!nextAppearanceAccount)resetAppearanceForGuest();else if(previousAppearanceAccount!==nextAppearanceAccount)loadAccountAppearance(true);if(loggedIn()&&!onLoginPage()){loadRemindersWidget();loadSystemInspectorWidget();}if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
 function authClient(){
  if(authInstance)return authInstance;
@@ -670,10 +670,13 @@ function guestShareButton(node){
  if(guestSession||!loggedIn()||!node||!node.getAttribute)return;
  var toolId=String(node.getAttribute('data-tool')||'');if(!toolId)return;
  var button=btn('مشاركة كضيف','external-link',function(){
+  var days=Number(window.prompt('مدة الرابط بالأيام (1 إلى 90):','7'));if(!Number.isInteger(days)||days<1||days>90)return;
+  var maxRaw=window.prompt('الحد الأقصى لمرات الاستخدام؟ اتركه فارغاً دون حد.','');if(maxRaw===null)return;
+  var maxUses=maxRaw.trim()===''?null:Number(maxRaw);if(maxUses!==null&&(!Number.isInteger(maxUses)||maxUses<1||maxUses>10000)){toast('أدخل عدداً صحيحاً من 1 إلى 10000.');return}
   button.disabled=true;
   getToken().then(function(token){
    var base=workerBase();if(!base||!token)throw new Error('سجّل الدخول أولاً.');
-   return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({toolId:toolId,label:'رابط ضيف — '+toolId,expiresInDays:7}),cache:'no-store'})
+   return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({toolId:toolId,label:'رابط ضيف — '+toolId,expiresInDays:days,maxUses:maxUses}),cache:'no-store'})
     .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'تعذّر إنشاء الرابط.');return data})});
   }).then(function(data){var target=new URL(location.href);target.search='';target.hash='';target.searchParams.set('guest',data.token);copy(target.toString());toast('تم إنشاء رابط الضيف ونسخه ✓')})
    .catch(function(error){toast(error.message||'تعذّر إنشاء رابط الضيف.')})
