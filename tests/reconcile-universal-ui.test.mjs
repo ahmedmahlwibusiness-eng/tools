@@ -55,6 +55,11 @@ test('compressed app is the v15.3 source and inherits the center appearance', ()
   assert.match(wrapper, /getColumn\(8\)\.hidden = true/);
   assert.match(source, /'المصدر 1'.*'المرجع 1'/);
   assert.match(source, /'المصدر 2'.*'المرجع 2'/);
+  assert.match(wrapper, /tg-reconcile-usability-fix/);
+  assert.match(wrapper, /input\[type="file"\]/);
+  assert.match(wrapper, /pointer-events:auto!important/);
+  assert.match(hub, /height:820px;min-height:720px/);
+  assert.match(hub, /Math\.min\(1250/);
   for (const script of [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]) {
     execFileSync(process.execPath, ['--check'], { input: script[1], stdio: ['pipe', 'pipe', 'pipe'] });
   }
