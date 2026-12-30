@@ -46,10 +46,29 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=3';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=4';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
-      frame.style.cssText = 'display:block;width:100%;height:820px;min-height:720px;border:0;border-radius:14px;background:var(--card,#fff);';
+      frame.style.cssText = 'display:block;width:100%;height:calc(100vh - 112px);min-height:720px;border:0;border-radius:0;background:var(--card,#fff);';
+      frame.addEventListener('load', function () {
+        function fitNativeFrame() {
+          try {
+            var doc = frame.contentDocument;
+            if (!doc) return;
+            var h = Math.max(doc.documentElement ? doc.documentElement.scrollHeight : 0, doc.body ? doc.body.scrollHeight : 0);
+            if (h > 0) frame.style.height = Math.max(720, Math.min(1800, h + 12)) + 'px';
+          } catch (_) {}
+        }
+        fitNativeFrame();
+        try {
+          var doc = frame.contentDocument;
+          if (doc && typeof ResizeObserver !== 'undefined') {
+            var ro = new ResizeObserver(fitNativeFrame);
+            if (doc.documentElement) ro.observe(doc.documentElement);
+            if (doc.body) ro.observe(doc.body);
+          }
+        } catch (_) {}
+      });
       universalFrame = frame;
       view.appendChild(frame);
     }
