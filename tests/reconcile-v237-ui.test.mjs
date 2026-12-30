@@ -12,7 +12,7 @@ const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 test('reconcile page loads only the Universal v15.3 workspace under the existing permission', () => {
   const html = read('reconcile.html');
   assert.ok(html.includes('data-tool="rec"'));
-  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=6'));
+  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=7'));
   assert.ok(html.includes('assets/core.js?v=92'));
   assert.ok(html.includes('assets/tools.js?v=18'));
   assert.ok(!html.includes('rc-page-intro'));
@@ -20,10 +20,10 @@ test('reconcile page loads only the Universal v15.3 workspace under the existing
   assert.ok(!html.includes('assets/reconcile-python.css'));
 });
 
-test('the hub exposes only Universal Reconciler v15.3 and retains legacy engine files', () => {
+test('the hub exposes only محرك المطابقة الشامل and retains legacy engine files', () => {
   const hub = read('assets/tools-reconcile-hub.js');
-  assert.ok(hub.includes('Universal Reconciler v15.3'));
-  assert.ok(hub.includes('universal-reconciler-v15.3.html?v=4'));
+  assert.ok(hub.includes('محرك المطابقة الشامل'));
+  assert.ok(hub.includes('universal-reconciler-v15.3.html?v=5'));
   assert.ok(hub.includes('fitNativeFrame'));
   assert.ok(hub.includes("routeName === 'reconcile'"));
   assert.ok(!hub.includes('rc-mode-switch'));

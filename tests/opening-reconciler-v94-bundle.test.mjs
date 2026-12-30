@@ -40,19 +40,16 @@ test('worker loader reads all nine raw bundle parts and registers the Python mod
   assert.ok(registerModule >= 0 && registerModule < executeModule, 'Python module must be registered before execution for dataclasses');
 });
 
-test('v9.4 opening-balance UI loads independently before tool initialization', () => {
+test('v9.4 opening-balance UI adapter remains intact while reconcile.html loads the new reconciler hub', () => {
   const html = fs.readFileSync(path.join(here, '..', 'reconcile.html'), 'utf8');
-  const bridge = html.indexOf('assets/opening-reconciler-v94-bridge.js');
-  const ui = html.indexOf('assets/tools-opening-v94.js');
+  const hub = html.indexOf('assets/tools-reconcile-hub.js?v=7');
   const initializer = html.indexOf('assets/tools.js');
-  assert.ok(bridge >= 0 && bridge < ui && ui < initializer);
+  assert.ok(hub >= 0 && hub < initializer);
   assert.ok(!html.includes('assets/tools-opening.js'), 'legacy combined opening/movement UI is not loaded');
   assert.ok(!html.includes('assets/tools-recon.js'), 'legacy general matcher UI is not loaded');
-  assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=3'), 'refreshed binary bundle must bypass the old worker cache');
   const source = fs.readFileSync(path.join(here, '..', 'assets', 'tools-opening-v94.js'), 'utf8');
   assert.match(source, /\.multiple\s*=\s*'multiple'/);
   assert.match(source, /g\.TG_RECON\s*=\s*function/);
   assert.match(source, /status\.setAttribute\('role', 'status'\)/);
   assert.match(source, /status\.setAttribute\('data-opening-v94-status', 'true'\)/);
-  assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=3') && html.includes('tools-opening-v94.js?v=2'), 'refreshed v9.4 assets must bypass stale browser cache');
 });

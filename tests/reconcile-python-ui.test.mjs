@@ -157,9 +157,9 @@ test('preview renders without an out-of-scope render reference and enables match
   assert.ok(root.textContent.includes('معاينة الملفات وتعيين الأعمدة'));
 });
 
-test('reconciliation page loads the cache-busted Python matcher', () => {
+test('reconciliation page loads the updated reconciler hub', () => {
   const html = fs.readFileSync(new URL('../reconcile.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('assets/tools-recon-python.js?v=4'));
+  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=7'));
 });
 
 test('async handlers call the render function through the mounted state', () => {
