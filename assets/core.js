@@ -667,24 +667,7 @@ function redeemFromUrl(base){
   .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'رابط الضيف غير صالح.');return data})})
   .then(function(data){guestSession=data;try{sessionStorage.setItem('tg:guest-session',JSON.stringify(data))}catch(e){}params.delete('guest');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);return true});
 }
-function guestShareButton(node){
- if(guestSession||!loggedIn()||!node||!node.getAttribute)return;
- var toolId=String(node.getAttribute('data-tool')||'');if(!toolId)return;
- var button=btn('مشاركة كضيف','external-link',function(){
-  var days=Number(window.prompt('مدة الرابط بالأيام (1 إلى 90):','7'));if(!Number.isInteger(days)||days<1||days>90)return;
-  var maxRaw=window.prompt('الحد الأقصى لمرات الاستخدام؟ اتركه فارغاً دون حد.','');if(maxRaw===null)return;
-  var maxUses=maxRaw.trim()===''?null:Number(maxRaw);if(maxUses!==null&&(!Number.isInteger(maxUses)||maxUses<1||maxUses>10000)){toast('أدخل عدداً صحيحاً من 1 إلى 10000.');return}
-  button.disabled=true;
-  getToken().then(function(token){
-   var base=workerBase();if(!base||!token)throw new Error('سجّل الدخول أولاً.');
-   return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({toolId:toolId,label:'رابط ضيف — '+toolId,expiresInDays:days,maxUses:maxUses}),cache:'no-store'})
-    .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'تعذّر إنشاء الرابط.');return data})});
-  }).then(function(data){var target=new URL(location.href);target.search='';target.hash='';target.searchParams.set('guest',data.token);copy(target.toString());toast('تم إنشاء رابط الضيف ونسخه ✓')})
-   .catch(function(error){toast(error.message||'تعذّر إنشاء رابط الضيف.')})
-   .finally(function(){button.disabled=false});
- });
- button.classList.add('guest-share-action');node.appendChild(button);
-}
+
 function gate(node,render){var tk=0;
  function run(){var my=++tk;node.textContent='';
   ensureGuestSession().then(function(isGuest){
@@ -692,7 +675,7 @@ function gate(node,render){var tk=0;
    if(isGuest){node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من رابط الضيف…'}));return verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){var toolId=String(node.getAttribute('data-tool')||'');if(guestSession.toolId!==toolId){node.appendChild(el('div',{'class':'auth-card'},[el('b',{text:'هذا الرابط لا يتيح الوصول إلى هذه الأداة.'})]));return}render(node);node.appendChild(el('p',{'class':'auth-note guest-session-note',text:'أنت تستخدم رابط ضيف. بيانات هذه الجلسة مستقلة ومؤقتة.'}))}else node.appendChild(lockCard())})}
    if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
    node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
-   verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){render(node);guestShareButton(node)}else if(!loggedIn())node.appendChild(lockCard());else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})
+   verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){render(node)}else if(!loggedIn())node.appendChild(lockCard());else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})
   }).catch(function(error){if(my!==tk)return;node.textContent='';node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:error.message||'تعذّر فتح رابط الضيف.'}),btn('إعادة المحاولة',null,run)]))})
  }
  authSubs.push(run);run()}
