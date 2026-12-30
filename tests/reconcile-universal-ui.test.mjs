@@ -47,6 +47,14 @@ test('compressed app is the v15.3 source and inherits the center appearance', ()
   assert.match(source, /--primary':'--c1/);
   assert.match(source, /tg-universal-reconciler-height/);
   assert.doesNotMatch(source, /btnTheme/);
+  // The wrapper applies a presentation-only export patch; the matching engine stays untouched.
+  assert.match(wrapper, /sourceNamesForSide/);
+  assert.match(wrapper, /partyTitle\('الطرف الأول'/);
+  assert.match(wrapper, /partyTitle\('الطرف الثاني'/);
+  assert.match(wrapper, /getColumn\(3\)\.hidden = true/);
+  assert.match(wrapper, /getColumn\(8\)\.hidden = true/);
+  assert.match(source, /'المصدر 1'.*'المرجع 1'/);
+  assert.match(source, /'المصدر 2'.*'المرجع 2'/);
   for (const script of [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]) {
     execFileSync(process.execPath, ['--check'], { input: script[1], stdio: ['pipe', 'pipe', 'pipe'] });
   }
