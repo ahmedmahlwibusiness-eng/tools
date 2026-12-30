@@ -64,6 +64,8 @@ const PDF_PYODIDE_PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ah
 const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
+// Initial guest rollout is limited to browser-local tools; server-backed business data stays member-only.
+const GUEST_LOCAL_TOOL_IDS = new Set(["pdf", "ocr", "rec", "account_tree", "whiteboard", "certificates", "forms_center"]);
 let cachedServiceSigningKey = null;
 let cachedServiceSigningEmail = "";
 const CUSTOM_TOKEN_AUD = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
@@ -3710,7 +3712,7 @@ export default {
         let body;
         try { body = await request.json(); }
         catch { return json({ error: { message: "بيانات إنشاء الرابط غير صالحة." } }, 400, cors); }
-        if (!TOOL_IDS.includes(String(body.toolId || ""))) return json({ error: { message: "الأداة المطلوبة غير مسجلة في النظام." } }, 400, cors);
+        if (!GUEST_LOCAL_TOOL_IDS.has(String(body.toolId || ""))) return json({ error: { message: "هذه الأداة تعتمد على بيانات أو عمليات خادمية للأعضاء. مشاركة الضيوف لها ستُفعّل بعد عزل بيانات الضيف واختبار صلاحياتها." } }, 400, cors);
         const expiresInDays = Number(body.expiresInDays || 7);
         if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
           return json({ error: { message: "مدة الرابط يجب أن تكون من يوم إلى 90 يوماً." } }, 400, cors);
@@ -7566,7 +7568,7 @@ const origin = request.headers.get("Origin") || "";
           method: "GET", headers: { "Authorization": "Bearer " + guestBearer }
         }));
         const guest = await verified.json().catch(() => ({}));
-        if (!verified.ok || guest.valid !== true || !TOOL_IDS.includes(String(guest.toolId || ""))) {
+        if (!verified.ok || guest.valid !== true || !GUEST_LOCAL_TOOL_IDS.has(String(guest.toolId || ""))) {
           return json({ error: { message: "انتهت جلسة الضيف أو أُلغي الرابط." } }, 401, cors);
         }
         const settings = await readSystemSettings(env);
