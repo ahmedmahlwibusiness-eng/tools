@@ -65,7 +65,7 @@ const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
 // Initial guest rollout is limited to browser-local tools; server-backed business data stays member-only.
-const GUEST_LOCAL_TOOL_IDS = new Set(["pdf", "ocr", "rec", "account_tree", "whiteboard", "certificates", "forms_center"]);
+const GUEST_LOCAL_TOOL_IDS = new Set(["rec"]);
 let cachedServiceSigningKey = null;
 let cachedServiceSigningEmail = "";
 const CUSTOM_TOKEN_AUD = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
