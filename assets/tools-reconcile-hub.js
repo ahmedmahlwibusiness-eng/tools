@@ -35,7 +35,7 @@
       // canonical filename while the iframe initializes, then restore the visible URL.
       var originalUrl = g.location.href;
       var originalPath = g.location.pathname;
-      var routeName = originalPath.replace(/\\/+$/, '').split('/').pop();
+      var routeName = originalPath.replace(/\/+$/, '').split('/').pop();
       var restoreRoute = routeName === 'reconcile';
       var canonicalPath = restoreRoute ? originalPath + '.html' : originalPath;
       if (restoreRoute) {
