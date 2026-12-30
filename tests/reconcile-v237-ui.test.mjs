@@ -9,33 +9,24 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
 const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 
-test('reconcile page loads the Python general matcher after the opening-balance adapter', () => {
+test('reconcile page loads only the Universal v15.3 workspace under the existing permission', () => {
   const html = read('reconcile.html');
-  const order = [
-    'assets/opening-reconciler-v94-bridge.js',
-    'assets/tools-opening-v94.js',
-    'assets/tools-recon-python.js',
-    'assets/tools-reconcile-hub.js',
-    'assets/tools.js'
-  ].map(file => html.indexOf(file));
-  assert.ok(order.every(index => index >= 0));
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  assert.ok(html.includes('assets/reconcile-python.css?v=3'));
-  assert.ok(!html.includes('assets/reconcile-v237-bridge.js'));
-  assert.ok(!html.includes('assets/tools-recon-v237.js'));
-  assert.ok(!html.includes('assets/tools-recon.js'));
-  assert.ok(!html.includes('assets/tools-opening.js'));
+  assert.ok(html.includes('data-tool="rec"'));
+  assert.ok(html.includes('assets/tools-reconcile-hub.js?v=6'));
+  assert.ok(html.includes('assets/core.js?v=92'));
+  assert.ok(html.includes('assets/tools.js?v=18'));
+  assert.ok(!html.includes('rc-page-intro'));
+  assert.ok(!html.includes('assets/reconcile-modern.css'));
+  assert.ok(!html.includes('assets/reconcile-python.css'));
 });
 
-test('the hub exposes only Universal Reconciler v15.3 while retaining legacy engines in the repository', () => {
+test('the hub exposes only Universal Reconciler v15.3 and retains legacy engine files', () => {
   const hub = read('assets/tools-reconcile-hub.js');
   assert.ok(hub.includes('Universal Reconciler v15.3'));
-  assert.ok(hub.includes('universal-reconciler-v15.3.html?v=2'));
+  assert.ok(hub.includes('universal-reconciler-v15.3.html?v=4'));
+  assert.ok(hub.includes('fitNativeFrame'));
   assert.ok(hub.includes("routeName === 'reconcile'"));
-  assert.ok(hub.includes('tg-universal-reconciler-height'));
   assert.ok(!hub.includes('rc-mode-switch'));
-  assert.ok(!hub.includes('مطابقة الأرصدة الافتتاحية'));
-  assert.ok(!hub.includes('Python · v0.6.7'));
   assert.ok(fs.existsSync(path.join(repo, 'assets/tools-recon-python.js')));
   assert.ok(fs.existsSync(path.join(repo, 'assets/opening-reconciler-v94-bridge.js')));
 });

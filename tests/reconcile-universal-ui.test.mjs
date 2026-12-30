@@ -16,6 +16,9 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.match(page, /assets\/core\.js\?v=92/);
   assert.match(page, /مطابقة الحسابات/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
+  assert.doesNotMatch(page, /rc-page-intro|مطابقة الحسابات<\\/h1>/);
+  assert.match(page, /reconcile-page/);
+
 });
 
 test('reconciliation hub exposes only Universal v15.3 and preserves the canonical iframe route', () => {
@@ -59,7 +62,7 @@ test('compressed app is the v15.3 source and inherits the center appearance', ()
   assert.match(wrapper, /tg-reconcile-usability-fix/);
   assert.match(wrapper, /input\[type="file"\]/);
   assert.match(wrapper, /pointer-events:auto!important/);
-  assert.match(hub, /height:820px;min-height:720px/);
+  assert.match(hub, /fitNativeFrame/);
   assert.match(hub, /Math\.min\(1250/);
   for (const script of [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]) {
     execFileSync(process.execPath, ['--check'], { input: script[1], stdio: ['pipe', 'pipe', 'pipe'] });
