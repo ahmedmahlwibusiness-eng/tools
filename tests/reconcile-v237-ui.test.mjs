@@ -27,20 +27,17 @@ test('reconcile page loads the Python general matcher after the opening-balance 
   assert.ok(!html.includes('assets/tools-opening.js'));
 });
 
-test('the hub keeps opening balances separate and replaces the old general matcher with Python', () => {
+test('the hub exposes only Universal Reconciler v15.3 while retaining legacy engines in the repository', () => {
   const hub = read('assets/tools-reconcile-hub.js');
-  assert.ok(hub.includes('var openingRenderer = g.TG_RECON'));
-  assert.ok(hub.includes('var pythonRenderer = g.TG_RECON_PYTHON'));
-  assert.ok(hub.includes('openingRenderer(view)'));
-  assert.ok(hub.includes('pythonRenderer.mount(view'));
-  assert.ok(hub.includes("activate('universal', false)"));
-  assert.ok(hub.includes('مطابقة الأرصدة الافتتاحية'));
-  assert.ok(hub.includes('المطابقة العامة للحسابات'));
-  assert.ok(!hub.includes('TG_RECON_V237'));
-  assert.ok(!hub.includes('v2.3.7'));
-  assert.ok(!hub.includes('Beta'));
-  assert.ok(hub.includes('aria-controls'));
-  assert.ok(hub.includes('aria-labelledby'));
+  assert.ok(hub.includes('Universal Reconciler v15.3'));
+  assert.ok(hub.includes('universal-reconciler-v15.3.html?v=2'));
+  assert.ok(hub.includes("routeName === 'reconcile'"));
+  assert.ok(hub.includes('tg-universal-reconciler-height'));
+  assert.ok(!hub.includes('rc-mode-switch'));
+  assert.ok(!hub.includes('مطابقة الأرصدة الافتتاحية'));
+  assert.ok(!hub.includes('Python · v0.6.7'));
+  assert.ok(fs.existsSync(path.join(repo, 'assets/tools-recon-python.js')));
+  assert.ok(fs.existsSync(path.join(repo, 'assets/opening-reconciler-v94-bridge.js')));
 });
 
 test('Python general matcher supports multiple uploads, column mapping, review and Excel export', () => {

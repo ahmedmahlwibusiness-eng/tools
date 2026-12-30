@@ -46,7 +46,7 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=1';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=2';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;height:1040px;min-height:900px;border:0;border-radius:14px;background:var(--card,#fff);';

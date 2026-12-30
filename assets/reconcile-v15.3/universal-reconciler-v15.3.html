@@ -47,7 +47,7 @@ p{margin:0;color:#5d6180}
     }
     // Export-only presentation patch: show source filenames in each party band.
     // Keep the source columns populated for existing formulas/audit references, but hide them.
-    var exportPatchNeedle = "  wsMast.mergeCells('C1:G1'); wsMast.getCell('C1').value = 'الطرف الأول'; styleCell(wsMast.getCell('C1'), {center:true, bold:true, fill:'FFFCE4D6'});\\n  wsMast.mergeCells('H1:L1'); wsMast.getCell('H1').value = 'الطرف الثاني'; styleCell(wsMast.getCell('H1'), {center:true, bold:true, fill:'FFE2EFDA'});";
+    var exportPatchNeedle = "  wsMast.mergeCells('C1:G1'); wsMast.getCell('C1').value = 'الطرف الأول'; styleCell(wsMast.getCell('C1'), {center:true, bold:true, fill:'FFFCE4D6'});\n  wsMast.mergeCells('H1:L1'); wsMast.getCell('H1').value = 'الطرف الثاني'; styleCell(wsMast.getCell('H1'), {center:true, bold:true, fill:'FFE2EFDA'});";
     var exportPatchReplacement = `  const sourceNamesForSide = side => [...new Set((P[side] || []).filter(part => !part.off).map(part => String(part.fileName || '').trim()).filter(Boolean))];
   const partyTitle = (label, names) => names.length ? label + ' — ' + names.join('، ') : label;
   wsMast.mergeCells('C1:G1'); wsMast.getCell('C1').value = partyTitle('الطرف الأول', sourceNamesForSide(0)); styleCell(wsMast.getCell('C1'), {center:true, bold:true, fill:'FFFCE4D6'});
