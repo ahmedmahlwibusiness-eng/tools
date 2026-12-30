@@ -7558,6 +7558,22 @@ const origin = request.headers.get("Origin") || "";
     }
 
     if (url.pathname === "/api/permissions" && request.method === "GET") {
+      const guestBearer = bearer(request);
+      if (guestBearer && guestBearer.startsWith("gs_")) {
+        if (!env.GUEST_LINK_STORE) return json({ error: { message: "خدمة روابط الضيوف غير متاحة." } }, 503, cors);
+        const guestStore = env.GUEST_LINK_STORE.get(env.GUEST_LINK_STORE.idFromName("guest-links-v1"));
+        const verified = await guestStore.fetch(new Request("https://guest-store/verify", {
+          method: "GET", headers: { "Authorization": "Bearer " + guestBearer }
+        }));
+        const guest = await verified.json().catch(() => ({}));
+        if (!verified.ok || guest.valid !== true || !TOOL_IDS.includes(String(guest.toolId || ""))) {
+          return json({ error: { message: "انتهت جلسة الضيف أو أُلغي الرابط." } }, 401, cors);
+        }
+        const settings = await readSystemSettings(env);
+        const tools = {};
+        for (const id of TOOL_IDS) tools[id] = id === guest.toolId && settings.modules[id] !== false;
+        return json({ tools, aiAllowed: false, isAdmin: false, guest: true, guestToolId: guest.toolId }, 200, cors);
+      }
       try {
         const auth = await authenticated(request, env);
         const email = auth.email;
