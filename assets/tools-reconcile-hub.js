@@ -58,7 +58,25 @@
     var universalFrame = null;
     function mountUniversal(view) {
       if (universalFrame) return;
+      // The Worker serves reconcile.html through the shorter /tools/reconcile route.
+      // v15.3 validates its embedding page by filename, so temporarily expose the
+      // canonical filename while the iframe initializes, then restore the visible URL.
+      var originalUrl = g.location.href;
+      var originalPath = g.location.pathname;
+      var routeName = originalPath.replace(/\/+$/, '').split('/').pop();
+      var restoreRoute = routeName === 'reconcile';
+      var canonicalPath = restoreRoute ? originalPath + '.html' : originalPath;
+      if (restoreRoute) {
+        g.history.replaceState(g.history.state, '', canonicalPath + g.location.search + g.location.hash);
+      }
       var frame = node('iframe', 'rc-universal-frame');
+      if (restoreRoute) {
+        frame.addEventListener('load', function () {
+          if (g.location.pathname === canonicalPath) {
+            g.history.replaceState(g.history.state, '', originalUrl);
+          }
+        }, { once: true });
+      }
       frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
       frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=1';
       frame.loading = 'eager';
