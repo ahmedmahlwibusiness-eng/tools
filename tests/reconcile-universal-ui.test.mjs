@@ -18,19 +18,19 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
 });
 
-test('reconciliation hub provides Universal v15.3 and preserves the existing matchers', () => {
+test('reconciliation hub exposes only Universal v15.3 and preserves the canonical iframe route', () => {
   const hub = read('assets/tools-reconcile-hub.js');
-  assert.match(hub, /tabButton\('مطابقة الحسابات الشاملة', 'Universal · v15\.3', 'universal'\)/);
+  assert.match(hub, /Universal Reconciler v15\.3/);
   assert.match(hub, /universal-reconciler-v15\.3\.html\?v=1/);
-  assert.match(hub, /openingRenderer\(view\)/);
-  assert.match(hub, /pythonRenderer\.mount\(view/);
-  assert.match(hub, /activate\('universal', false\)/);
   assert.match(hub, /tg-universal-reconciler-height/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
+  assert.doesNotMatch(hub, /rc-mode-switch|rc-mode-tab|مطابقة الأرصدة الافتتاحية|Python · v0\.6\.7/);
+  // The old engines remain in the repository; they are simply no longer offered in this UI.
+  assert.ok(fs.existsSync(path.join(repo, 'assets/tools-recon-python.js')));
+  assert.ok(fs.existsSync(path.join(repo, 'assets/opening-reconciler-v94-bridge.js')));
 });
-
 test('compressed app is the v15.3 source and inherits the center appearance', () => {
   const wrapper = read('assets/reconcile-v15.3/universal-reconciler-v15.3.html');
   assert.match(wrapper, /DecompressionStream\('gzip'\)/);
