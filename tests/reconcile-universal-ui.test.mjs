@@ -12,7 +12,7 @@ const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 test('reconciliation page remains behind the existing rec tool gate and loads the new hub', () => {
   const page = read('reconcile.html');
   assert.match(page, /data-tool="rec"/);
-  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=5/);
+  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=6/);
   assert.match(page, /assets\/core\.js\?v=92/);
   assert.match(page, /مطابقة الحسابات/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
@@ -24,7 +24,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
 test('reconciliation hub exposes only Universal v15.3 and preserves the canonical iframe route', () => {
   const hub = read('assets/tools-reconcile-hub.js');
   assert.match(hub, /Universal Reconciler v15\.3/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=2/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=4/);
   assert.match(hub, /tg-universal-reconciler-height/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
