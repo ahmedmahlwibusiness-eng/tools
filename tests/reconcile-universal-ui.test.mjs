@@ -21,7 +21,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
 test('reconciliation hub exposes only Universal v15.3 and preserves the canonical iframe route', () => {
   const hub = read('assets/tools-reconcile-hub.js');
   assert.match(hub, /Universal Reconciler v15\.3/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=1/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=2/);
   assert.match(hub, /tg-universal-reconciler-height/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
