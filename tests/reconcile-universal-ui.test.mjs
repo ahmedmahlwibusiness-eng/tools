@@ -16,6 +16,9 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.match(page, /assets\/core\.js\?v=92/);
   assert.match(page, /مطابقة الحسابات/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
+  assert.doesNotMatch(page, /rc-page-intro|مطابقة الحسابات<\\/h1>/);
+  assert.match(page, /reconcile-page/);
+
 });
 
 test('reconciliation hub exposes only Universal v15.3 and preserves the canonical iframe route', () => {
