@@ -59,21 +59,23 @@ p{margin:0;color:#5d6180}
     if (source.includes(exportPatchNeedle)) {
       source = source.replace(exportPatchNeedle, exportPatchReplacement);
     } else {
-      throw new Error('تعذّر تطبيق تعديل عناوين مصادر الملفات؛ لم يتغير المحرك.');
+      console.warn('لم يُطبّق تحسين عنوان مصدر الملف؛ سيعمل المحرك الأصلي دون تغيير.');
     }
     // Normalize the embedded workspace layout and keep native file inputs directly clickable.
     var usabilityStyle = `<style id="tg-reconcile-usability-fix">
       html,body{height:auto!important;min-height:0!important}
-      body{min-height:0!important}
+      body{min-height:0!important;overflow-x:hidden}
       .files{align-items:stretch}
-      label.drop{position:relative;cursor:pointer}
-      label.drop input[type="file"]{
+      label.drop{position:relative!important;cursor:pointer!important;display:block!important}
+      label.drop input[type="file"],#f0,#f1{
         display:block!important;visibility:visible!important;opacity:1!important;
-        position:relative!important;inset:auto!important;width:100%!important;
-        height:auto!important;min-height:38px!important;pointer-events:auto!important;
-        z-index:5!important;cursor:pointer!important;margin-top:10px!important
+        position:static!important;inset:auto!important;width:100%!important;
+        height:auto!important;min-height:42px!important;pointer-events:auto!important;
+        z-index:auto!important;cursor:pointer!important;margin:10px 0 0!important;
+        clip:auto!important;transform:none!important
       }
       label.drop input[type="file"]::file-selector-button{cursor:pointer;margin-inline-end:8px}
+      .card{max-width:100%}
     </style>`;
     if (source.includes('</head>')) source = source.replace('</head>', usabilityStyle + '</head>');
     else source = usabilityStyle + source;
