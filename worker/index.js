@@ -10556,11 +10556,13 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
     if (isPdfPageReview && (toolId !== "pdf" || data.task !== "pdf-page-review")) {
       return json({ error: { message: "طلب مراجعة PDF غير صحيح." } }, 400, cors);
     }
-    let access, internalAccess = null;
-    try {
-      access = await readAccess(env);
-      if (auth.internal === true) internalAccess = await readInternalAccess(env);
-    } catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب. تأكد من ربط ACCESS_KV." } }, 503, cors); }
+    let access = null, internalAccess = null;
+    if (!guestRequest) {
+      try {
+        access = await readAccess(env);
+        if (auth.internal === true) internalAccess = await readInternalAccess(env);
+      } catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب. تأكد من ربط ACCESS_KV." } }, 503, cors); }
+    }
     if (guestRequest ? toolId !== "rec" : !(await isToolAllowed(email, toolId, access, env, auth, internalAccess))) {
       return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
     }
