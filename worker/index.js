@@ -3,7 +3,8 @@ import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 import { CustodyStore } from "./custody-store.js";
 import { handlePlatformCorePreviewRequest } from "./platform-core-preview-api.mjs";
-export { CustodyStore };
+import { GuestLinkStore } from "./guest-link-store.js";
+export { CustodyStore, GuestLinkStore };
 
 export function isValidIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -3684,8 +3685,68 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Guest links are isolated from member identities and all member-owned data.
+    // Only the dedicated guest-link endpoints accept guest credentials.
+    if (url.pathname.startsWith("/api/guest")) {
+      if (!env.GUEST_LINK_STORE) return json({ error: { message: "خدمة روابط الضيوف غير مربوطة بالخادم." } }, 503, cors);
+      const guestStore = env.GUEST_LINK_STORE.get(env.GUEST_LINK_STORE.idFromName("guest-links-v1"));
+      if (url.pathname === "/api/guest/redeem" && request.method === "POST") {
+        return guestStore.fetch(new Request("https://guest-store/redeem", { method: "POST", headers: { "Content-Type": "application/json" }, body: await request.text() }));
+      }
+      if (url.pathname === "/api/guest/verify" && request.method === "GET") {
+        return guestStore.fetch(new Request("https://guest-store/verify", { method: "GET", headers: { "Authorization": request.headers.get("Authorization") || "" } }));
+      }
+      if (url.pathname === "/api/guest-links" && (request.method === "GET" || request.method === "POST")) {
+        let actor;
+        try { actor = await authenticated(request, env); }
+        catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+        if (!canManageMemberPermissions(actor, env)) return json({ error: { message: "إنشاء روابط الضيوف متاح لمدير النظام فقط." } }, 403, cors);
+        const ownerKey = await sha256Hex(actor.internal === true ? "internal:" + actor.username : "email:" + actor.email);
+        if (request.method === "GET") {
+          const target = new URL("https://guest-store/list");
+          target.searchParams.set("ownerKey", ownerKey);
+          return guestStore.fetch(new Request(target));
+        }
+        let body;
+        try { body = await request.json(); }
+        catch { return json({ error: { message: "بيانات إنشاء الرابط غير صالحة." } }, 400, cors); }
+        if (!TOOL_IDS.includes(String(body.toolId || ""))) return json({ error: { message: "الأداة المطلوبة غير مسجلة في النظام." } }, 400, cors);
+        const expiresInDays = Number(body.expiresInDays || 7);
+        if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
+          return json({ error: { message: "مدة الرابط يجب أن تكون من يوم إلى 90 يوماً." } }, 400, cors);
+        }
+        const payload = {
+          ownerKey,
+          toolId: String(body.toolId),
+          label: String(body.label || "").trim().slice(0, 80),
+          expiresAt: Date.now() + expiresInDays * 86400000,
+          maxUses: body.maxUses == null || body.maxUses === "" ? null : Number(body.maxUses)
+        };
+        return guestStore.fetch(new Request("https://guest-store/create", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        })).then(async response => {
+          const result = await response.json().catch(() => ({}));
+          return json(result, response.status, cors);
+        });
+      }
+      const revokeMatch = /^\/api\/guest-links\/([0-9a-f-]{36})$/.exec(url.pathname);
+      if (revokeMatch && request.method === "DELETE") {
+        let actor;
+        try { actor = await authenticated(request, env); }
+        catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+        if (!canManageMemberPermissions(actor, env)) return json({ error: { message: "إلغاء روابط الضيوف متاح لمدير النظام فقط." } }, 403, cors);
+        const ownerKey = await sha256Hex(actor.internal === true ? "internal:" + actor.username : "email:" + actor.email);
+        return guestStore.fetch(new Request("https://guest-store/revoke", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ownerKey, id: revokeMatch[1] })
+        })).then(async response => json(await response.json().catch(() => ({})), response.status, cors));
+      }
+      return json({ error: { message: "مسار روابط الضيوف غير موجود." } }, 404, cors);
+    }
+
 
     // Platform groups/workspaces are a Preview-only owner surface. They use a
+    // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores. They use a
     // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores.
     if (url.pathname.startsWith("/api/platform-core/preview/")) {
       const isRegistrationInviteInspect = request.method === "POST" &&
