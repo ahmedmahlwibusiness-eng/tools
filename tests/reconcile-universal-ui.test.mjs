@@ -30,11 +30,11 @@ test('reconciliation hub provides Universal v15.3 and preserves the existing mat
 });
 
 test('compressed app is the v15.3 source and inherits the center appearance', () => {
-  const wrapper = read('universal-reconciler-v15.3.html');
+  const wrapper = read('assets/reconcile-v15.3/universal-reconciler-v15.3.html');
   assert.match(wrapper, /DecompressionStream\('gzip'\)/);
   assert.match(wrapper, /universal-reconciler-v15\.3\.part/);
   const chunks = [1, 2, 3, 4, 5].map(number => {
-    const name = 'universal-reconciler-v15.3.part' + String(number).padStart(2, '0');
+    const name = 'assets/reconcile-v15.3/universal-reconciler-v15.3.part' + String(number).padStart(2, '0');
     return fs.readFileSync(path.join(repo, name));
   });
   const source = gunzipSync(Buffer.concat(chunks)).toString('utf8');
