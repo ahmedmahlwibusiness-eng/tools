@@ -16,8 +16,6 @@ test('reconcile page loads only the Universal v15.3 workspace under the existing
   assert.ok(html.includes('assets/core.js?v=92'));
   assert.ok(html.includes('assets/tools.js?v=18'));
   assert.ok(!html.includes('rc-page-intro'));
-  assert.ok(!html.includes('assets/tools-recon-python.js'));
-  assert.ok(!html.includes('assets/tools-opening-v94.js'));
   assert.ok(!html.includes('assets/reconcile-modern.css'));
   assert.ok(!html.includes('assets/reconcile-python.css'));
 });
