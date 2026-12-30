@@ -559,7 +559,7 @@ function reconTool(node){
             .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'تعذّر إنشاء الرابط.');return data})});
         }).then(function(data){
           var target=new URL('reconcile.html',location.href);target.searchParams.set('guest',data.token);
-          return G.copy(target.href).then(function(){toast('تم إنشاء رابط ضيف المطابقة ونسخه ✓')});
+          if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(target.href).then(function(){toast('تم إنشاء رابط ضيف المطابقة ونسخه ✓')},function(){G.copy(target.href);toast('تم إنشاء الرابط؛ حاول نسخه من الحافظة إذا لم يظهر تلقائياً.')})}G.copy(target.href);toast('تم إنشاء رابط الضيف.');
         }).catch(function(error){toast(error.message||'تعذّر إنشاء رابط الضيف.')}).finally(function(){share.disabled=false});
       },'primary');
       var manage=el('a',{'class':'btn',href:'guest-links.html',text:'إدارة روابط المطابقة'});
