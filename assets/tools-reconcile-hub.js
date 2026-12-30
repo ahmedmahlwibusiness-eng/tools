@@ -56,6 +56,7 @@
     });
     var activeMode = '';
     var universalFrame = null;
+    var universalRouteRestore = null;
     function mountUniversal(view) {
       if (universalFrame) return;
       // The Worker serves reconcile.html through the shorter /tools/reconcile route.
@@ -71,11 +72,7 @@
       }
       var frame = node('iframe', 'rc-universal-frame');
       if (restoreRoute) {
-        frame.addEventListener('load', function () {
-          if (g.location.pathname === canonicalPath) {
-            g.history.replaceState(g.history.state, '', originalUrl);
-          }
-        }, { once: true });
+        universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
       frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=1';
@@ -94,6 +91,10 @@
         var height = Number(data.height);
         if (!Number.isFinite(height)) return;
         universalFrame.style.height = Math.max(900, Math.min(14000, Math.ceil(height + 16))) + 'px';
+        if (universalRouteRestore && g.location.pathname === universalRouteRestore.canonicalPath) {
+          g.history.replaceState(g.history.state, '', universalRouteRestore.originalUrl);
+          universalRouteRestore = null;
+        }
       });
     }
     function mountMode(mode) {
