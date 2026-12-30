@@ -31,9 +31,9 @@ test('the hub keeps opening balances separate and replaces the old general match
   const hub = read('assets/tools-reconcile-hub.js');
   assert.ok(hub.includes('var openingRenderer = g.TG_RECON'));
   assert.ok(hub.includes('var pythonRenderer = g.TG_RECON_PYTHON'));
-  assert.ok(hub.includes('openingRenderer(panel)'));
-  assert.ok(hub.includes('pythonRenderer.mount(panel'));
-  assert.ok(hub.includes("activate('general', false)"));
+  assert.ok(hub.includes('openingRenderer(view)'));
+  assert.ok(hub.includes('pythonRenderer.mount(view'));
+  assert.ok(hub.includes("activate('universal', false)"));
   assert.ok(hub.includes('مطابقة الأرصدة الافتتاحية'));
   assert.ok(hub.includes('المطابقة العامة للحسابات'));
   assert.ok(!hub.includes('TG_RECON_V237'));

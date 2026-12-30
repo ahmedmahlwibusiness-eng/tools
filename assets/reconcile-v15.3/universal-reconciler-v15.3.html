@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تهيئة مطابقة الحسابات الشاملة v15.3</title>
+<style>
+:root{color-scheme:light dark;font-family:Tahoma,Arial,sans-serif;background:#f4f6fb;color:#1b2150}
+body{margin:0;padding:18px;line-height:1.8}
+main{max-width:760px;margin:12vh auto;padding:24px;background:#fff;border:1px solid #e6e9f6;border-radius:18px;box-shadow:0 8px 30px #17213a12}
+h1{font-size:1.15rem;margin:0 0 8px}
+p{margin:0;color:#5d6180}
+[role=status]{display:flex;gap:10px;align-items:center}
+</style>
+</head>
+<body>
+<main role="status" aria-live="polite">
+<h1>جاري تحميل محرك مطابقة الحسابات الشاملة v15.3</h1>
+<p>يتم تجهيز الواجهة داخل مركز الأدوات. لا تغلق الصفحة.</p>
+</main>
+<script>
+(async function(){
+  function fail(message){
+    document.body.innerHTML='<main role="alert"><h1>تعذّر تحميل أداة المطابقة الشاملة</h1><p></p></main>';
+    document.querySelector('[role="alert"] p').textContent=message;
+  }
+  try{
+    var allowed=window.self!==window.top && window.parent.location.origin===window.location.origin && window.parent.location.pathname.split('/').pop()==='reconcile.html';
+    if(!allowed){fail('افتح الأداة من داخل مركز الأدوات، عبر صفحة مطابقة الحسابات.');return;}
+    if(typeof DecompressionStream==='undefined'){
+      fail('المتصفح لا يدعم فك ضغط المحرك. استخدم أحدث إصدار من Chrome أو Edge.');return;
+    }
+    var partNames=[1,2,3,4,5].map(function(number){return './universal-reconciler-v15.3.part'+String(number).padStart(2,'0')});
+    var parts=await Promise.all(partNames.map(async function(path){
+      var response=await fetch(path+'?v=1',{cache:'no-store'});
+      if(!response.ok)throw new Error('تعذّر تنزيل جزء من المحرك ('+response.status+').');
+      return new Uint8Array(await response.arrayBuffer());
+    }));
+    var totalBytes=parts.reduce(function(total,part){return total+part.length},0);
+    var compressed=new Uint8Array(totalBytes),offset=0;
+    parts.forEach(function(part){compressed.set(part,offset);offset+=part.length});
+    var decompressed=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    var source=await new Response(decompressed).text();
+    if(!source.includes('Universal Reconciler v15.3')||!source.includes('tg-universal-reconciler-height')){
+      throw new Error('ملف المحرك غير مكتمل أو لا يطابق الإصدار 15.3.');
+    }
+    document.open();
+    document.write(source);
+    document.close();
+  }catch(error){
+    fail(error&&error.message?error.message:'حدث خطأ أثناء تهيئة محرك المطابقة.');
+  }
+})();
+</script>
+</body>
+</html>

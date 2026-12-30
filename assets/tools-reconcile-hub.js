@@ -1,9 +1,9 @@
-/* Reconciliation workspace: the new Python engine replaces the former general matcher. */
+/* Reconciliation workspace: opening balances, Python matching, and Universal Reconciler v15.3. */
 (function (g) {
   'use strict';
   var openingRenderer = g.TG_RECON;
   var pythonRenderer = g.TG_RECON_PYTHON;
-
+  var modes = ['opening', 'general', 'universal'];
   function node(tag, className, text) {
     var item = document.createElement(tag);
     if (className) item.className = className;
@@ -21,43 +21,91 @@
     button.appendChild(node('span', 'rc-mode-tab-meta', version));
     return button;
   }
-
   g.TG_RECON = function (root) {
     var shell = node('section', 'rc-hub');
     var header = node('div', 'rc-hub-header');
     var title = node('div', 'rc-hub-title');
-    title.appendChild(node('span', 'rc-hub-kicker', 'RECONCILIATION WORKSPACE'));
-    title.appendChild(node('h2', '', 'مركز مطابقة الملفات'));
-    title.appendChild(node('p', '', 'المطابقة العامة تعمل الآن بالمحرك الجديد، مع إبقاء مطابقة الأرصدة الافتتاحية كمسار مستقل.'));
+    title.appendChild(node('span', 'rc-hub-kicker', 'ACCOUNT RECONCILIATION WORKSPACE'));
+    title.appendChild(node('h2', '', 'مركز مطابقة الحسابات'));
+    title.appendChild(node('p', '', 'اختر مسار العمل المناسب: المطابقة الشاملة، المطابقة العامة، أو مطابقة الأرصدة الافتتاحية.'));
     var mark = node('div', 'rc-hub-mark', '⇄');
     mark.setAttribute('aria-hidden', 'true');
     header.appendChild(title);
     header.appendChild(mark);
-
     var tabBar = node('div', 'rc-mode-switch');
     tabBar.setAttribute('role', 'tablist');
     tabBar.setAttribute('aria-label', 'نوع المطابقة');
-    var openingTab = tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening');
-    var generalTab = tabButton('المطابقة العامة للحسابات', 'Python · v0.6.7', 'general');
-    var tabs = [openingTab, generalTab];
+    var tabs = [
+      tabButton('مطابقة الحسابات الشاملة', 'Universal · v15.3', 'universal'),
+      tabButton('المطابقة العامة للحسابات', 'Python · v0.6.7', 'general'),
+      tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening')
+    ];
     tabs.forEach(function (tab) { tabBar.appendChild(tab); });
-
     var panel = node('div', 'rc-hub-panel');
     panel.id = 'reconcile-mode-panel';
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;
-
+    var views = Object.create(null);
+    var mounted = Object.create(null);
+    modes.forEach(function (mode) {
+      var view = node('div', 'rc-mode-view rc-mode-view-' + mode);
+      view.dataset.mode = mode;
+      view.hidden = true;
+      views[mode] = view;
+      panel.appendChild(view);
+    });
     var activeMode = '';
+    var universalFrame = null;
+    function mountUniversal(view) {
+      if (universalFrame) return;
+      var frame = node('iframe', 'rc-universal-frame');
+      frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=1';
+      frame.loading = 'eager';
+      frame.setAttribute('referrerpolicy', 'same-origin');
+      frame.style.cssText = 'display:block;width:100%;height:1040px;min-height:900px;border:0;border-radius:14px;background:var(--card,#fff);';
+      universalFrame = frame;
+      view.appendChild(frame);
+    }
+    if (!g.__TGUniversalReconcilerMessageBound) {
+      g.__TGUniversalReconcilerMessageBound = true;
+      g.addEventListener('message', function (event) {
+        var data = event && event.data;
+        if (!universalFrame || event.origin !== g.location.origin || event.source !== universalFrame.contentWindow) return;
+        if (!data || data.type !== 'tg-universal-reconciler-height') return;
+        var height = Number(data.height);
+        if (!Number.isFinite(height)) return;
+        universalFrame.style.height = Math.max(900, Math.min(14000, Math.ceil(height + 16))) + 'px';
+      });
+    }
+    function mountMode(mode) {
+      var view = views[mode];
+      if (mounted[mode]) return;
+      mounted[mode] = true;
+      if (mode === 'opening') {
+        if (typeof openingRenderer !== 'function') {
+          view.appendChild(node('div', 'auth-card', 'واجهة مطابقة الأرصدة الافتتاحية غير متاحة حالياً.'));
+          return;
+        }
+        openingRenderer(view);
+        return;
+      }
+      if (mode === 'general') {
+        if (!pythonRenderer || typeof pythonRenderer.mount !== 'function') {
+          view.appendChild(node('div', 'auth-card', 'محرك المطابقة العام غير محمّل. أعد تحديث الصفحة.'));
+          return;
+        }
+        pythonRenderer.mount(view, {
+          onBusyChange: function (busy) {
+            tabs.forEach(function (tab) { tab.disabled = !!busy; });
+          }
+        });
+        return;
+      }
+      mountUniversal(view);
+    }
     function activate(mode, focus) {
-      if (mode === activeMode) return;
-      if (mode === 'opening' && typeof openingRenderer !== 'function') {
-        panel.textContent = 'واجهة مطابقة الأرصدة الافتتاحية غير متاحة حالياً.';
-        return;
-      }
-      if (mode === 'general' && (!pythonRenderer || typeof pythonRenderer.mount !== 'function')) {
-        panel.textContent = 'محرك المطابقة الجديد غير محمّل. أعد تحديث الصفحة.';
-        return;
-      }
+      if (modes.indexOf(mode) < 0 || mode === activeMode) return;
       activeMode = mode;
       tabs.forEach(function (tab) {
         var selected = tab.dataset.mode === mode;
@@ -65,21 +113,12 @@
         tab.tabIndex = selected ? 0 : -1;
         tab.classList.toggle('is-active', selected);
       });
+      modes.forEach(function (key) { views[key].hidden = key !== mode; });
       panel.dataset.mode = mode;
       panel.setAttribute('aria-labelledby', 'reconcile-tab-' + mode);
-      panel.textContent = '';
-      if (mode === 'opening') {
-        openingRenderer(panel);
-      } else {
-        pythonRenderer.mount(panel, {
-          onBusyChange: function (busy) {
-            tabs.forEach(function (tab) { tab.disabled = !!busy; });
-          }
-        });
-      }
+      mountMode(mode);
       if (focus) panel.focus();
     }
-
     tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { activate(tab.dataset.mode, false); });
       tab.addEventListener('keydown', function (event) {
@@ -93,12 +132,11 @@
         target.focus();
       });
     });
-
     shell.appendChild(header);
     shell.appendChild(tabBar);
     shell.appendChild(panel);
     root.textContent = '';
     root.appendChild(shell);
-    activate('general', false);
+    activate('universal', false);
   };
 })(window);

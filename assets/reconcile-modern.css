@@ -17,7 +17,7 @@
 .rc-hub-title h2{font-size:clamp(1.35rem,2.4vw,1.75rem);margin:.2rem 0 .25rem;color:var(--text)}
 .rc-hub-title p{color:var(--muted);font-size:.87rem;margin:0;max-width:70ch}
 .rc-hub-mark{width:3.2rem;height:3.2rem;flex:none;display:grid;place-items:center;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--c1) 14%,transparent),color-mix(in srgb,var(--c2) 15%,transparent));color:var(--link);font-size:2rem;font-weight:700}
-.rc-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding:.35rem;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.rc-mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;padding:.35rem;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
 .rc-mode-tab{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.55rem;min-height:3.15rem;padding:.65rem .8rem;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,color .18s,box-shadow .18s}
 .rc-mode-tab:hover{color:var(--text);background:color-mix(in srgb,var(--c1) 5%,transparent)}
 .rc-mode-tab.is-active{background:var(--card);border-color:color-mix(in srgb,var(--c1) 22%,var(--line));color:var(--text);box-shadow:0 4px 14px rgba(20,30,70,.07)}
@@ -155,3 +155,7 @@
   .rc-v237-preview-head{align-items:stretch}
 }
 
+
+/* Universal Reconciler v15.3 embed */
+.rc-mode-view{min-width:0}.rc-universal-frame{display:block;width:100%;min-height:900px;border:0;border-radius:14px;background:var(--card)}
+@media(max-width:700px){.rc-universal-frame{min-height:900px;border-radius:10px}}
