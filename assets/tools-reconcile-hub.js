@@ -46,10 +46,10 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'مطابقة الحسابات الشاملة — الإصدار 15.3';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=2';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=3';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
-      frame.style.cssText = 'display:block;width:100%;height:1040px;min-height:900px;border:0;border-radius:14px;background:var(--card,#fff);';
+      frame.style.cssText = 'display:block;width:100%;height:820px;min-height:720px;border:0;border-radius:14px;background:var(--card,#fff);';
       universalFrame = frame;
       view.appendChild(frame);
     }
@@ -61,7 +61,7 @@
         if (!data || data.type !== 'tg-universal-reconciler-height') return;
         var height = Number(data.height);
         if (!Number.isFinite(height)) return;
-        universalFrame.style.height = Math.max(900, Math.min(14000, Math.ceil(height + 16))) + 'px';
+        universalFrame.style.height = Math.max(720, Math.min(1250, Math.ceil(height + 16))) + 'px';
         if (universalRouteRestore && g.location.pathname === universalRouteRestore.canonicalPath) {
           g.history.replaceState(g.history.state, '', universalRouteRestore.originalUrl);
           universalRouteRestore = null;
