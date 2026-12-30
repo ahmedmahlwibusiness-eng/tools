@@ -64,7 +64,7 @@ const PDF_PYODIDE_PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ah
 const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
-// Initial guest rollout is limited to browser-local tools; server-backed business data stays member-only.
+// Guest links are restricted to reconciliation; its Gemini route has a dedicated, scoped guest check.
 const GUEST_LOCAL_TOOL_IDS = new Set(["rec"]);
 let cachedServiceSigningKey = null;
 let cachedServiceSigningEmail = "";
