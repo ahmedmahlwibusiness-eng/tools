@@ -10521,17 +10521,35 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       return json({ error: { message: "لم يتم تفعيل محدد الاستخدام في إعدادات Cloudflare." } }, 503, cors);
     }
 
-    let auth;
-    try { auth = await authenticated(request, env); }
-    catch (error) {
-      return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
-    }
-    const claims = auth.claims;
-    const email = auth.email;
     let data;
     try { data = await request.json(); }
     catch { return json({ error: { message: "صيغة الطلب غير صحيحة." } }, 400, cors); }
     const toolId = typeof data.toolId === "string" ? data.toolId : "";
+    let auth, guestRequest = false;
+    const authHeader = bearer(request);
+    if (authHeader && authHeader.startsWith("gs_")) {
+      if (isPdfPageReview || toolId !== "rec") {
+        return json({ error: { message: "جلسة الضيف مخصصة لمطابقة الحسابات فقط." } }, 403, cors);
+      }
+      if (!env.GUEST_LINK_STORE) return json({ error: { message: "خدمة روابط الضيوف غير متاحة." } }, 503, cors);
+      const guestStore = env.GUEST_LINK_STORE.get(env.GUEST_LINK_STORE.idFromName("guest-links-v1"));
+      const verified = await guestStore.fetch(new Request("https://guest-store/verify", {
+        method: "GET", headers: { "Authorization": "Bearer " + authHeader }
+      }));
+      const guest = await verified.json().catch(() => ({}));
+      if (!verified.ok || guest.valid !== true || guest.toolId !== "rec") {
+        return json({ error: { message: "انتهت جلسة الضيف أو أُلغي رابط المطابقة." } }, 401, cors);
+      }
+      guestRequest = true;
+      auth = { claims: { sub: "guest:" + await sha256Hex(authHeader) }, email: "", guest: true };
+    } else {
+      try { auth = await authenticated(request, env); }
+      catch (error) {
+        return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
+      }
+    }
+    const claims = auth.claims;
+    const email = auth.email || "";
     if (!TOOL_IDS.includes(toolId)) {
       return json({ error: { message: "معرّف الأداة غير صحيح أو لم تُحدَّد الأداة المطلوبة." } }, 403, cors);
     }
@@ -10543,12 +10561,12 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       access = await readAccess(env);
       if (auth.internal === true) internalAccess = await readInternalAccess(env);
     } catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب. تأكد من ربط ACCESS_KV." } }, 503, cors); }
-    if (!(await isToolAllowed(email, toolId, access, env, auth, internalAccess))) {
+    if (guestRequest ? toolId !== "rec" : !(await isToolAllowed(email, toolId, access, env, auth, internalAccess))) {
       return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
     }
 
     try {
-      const rate = await env.AI_RATE_LIMIT.limit({ key: String(claims.sub) });
+      const rate = await env.AI_RATE_LIMIT.limit({ key: String(guestRequest ? "guest:" + claims.sub : claims.sub) });
       if (!rate.success) {
         return json({ error: { message: "وصلت إلى الحد المؤقت للطلبات. حاول بعد دقيقة." } }, 429, cors);
       }
