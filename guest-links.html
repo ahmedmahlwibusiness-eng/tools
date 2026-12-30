@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14243a"><title>إدارة روابط الضيوف - مركز الأدوات</title>
+<meta name="theme-color" content="#14243a"><title>إدارة روابط ضيوف المطابقة - مركز الأدوات</title>
 <link rel="stylesheet" href="assets/tools.css?v=53">
 <style>
 .guest-admin{max-width:1100px;margin:2rem auto;padding:1.2rem}.guest-panel{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:1.2rem;margin:1rem 0;box-shadow:0 10px 30px #14243a0b}
@@ -15,13 +15,11 @@
 <main class="wrap guest-admin">
 <header class="workspace-hero"><div class="workspace-hero-copy"><span class="workspace-eyebrow">SECURITY / ACCESS</span><h1>إدارة روابط الضيوف</h1><p>أنشئ روابط مؤقتة لأداة واحدة، وتابع استخدامها أو ألغِ الوصول فوراً.</p></div></header>
 <section class="guest-panel">
-<h2>إنشاء رابط جديد للأدوات المحلية</h2>
-<p class="guest-note">يُمنح الضيف الوصول إلى أداة واحدة من الأدوات التي تعمل محلياً في المتصفح. الأدوات المرتبطة ببيانات الشركة أو عمليات الخادم ستُضاف بعد عزل بيانات الضيوف واختبارها.</p>
+<h2>إنشاء رابط ضيف لمطابقة الحسابات</h2>
+<p class="guest-note">تتيح هذه الصفحة إنشاء روابط مؤقتة لأداة مطابقة الحسابات فقط. يعالج الضيف الملفات التي يرفعها ضمن جلسة مستقلة ولا يحصل على وصول لبيانات الأعضاء.</p>
 <form id="guest-create-form">
 <div class="guest-grid">
-<label class="guest-field">الأداة<select id="guest-tool" required>
-<option value="pdf">تحويل PDF إلى Excel</option><option value="ocr">استخراج النص من الصور</option><option value="rec">مطابقة الملفات</option><option value="account_tree">صانع شجرة دليل الحسابات</option><option value="whiteboard">استوديو الإبداع والتخطيط الذكي</option><option value="certificates">مصمم الشهادات</option><option value="forms_center">مركز النماذج والمستندات</option>
-</select></label>
+<label class="guest-field">الأداة<select id="guest-tool" required><option value="rec">مطابقة الحسابات والملفات</option></select></label>
 <label class="guest-field">اسم الرابط<input id="guest-label" maxlength="80" required placeholder="مثال: تجربة أداة المطابقة"></label>
 <label class="guest-field">مدة الصلاحية بالأيام<input id="guest-days" type="number" min="1" max="90" value="7" required></label>
 <label class="guest-field">عدد مرات الاستخدام<input id="guest-max-uses" type="number" min="1" max="10000" placeholder="اتركه فارغاً دون حد"></label>
