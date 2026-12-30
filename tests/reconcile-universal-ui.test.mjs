@@ -33,6 +33,7 @@ test('reconciliation hub exposes only Universal v15.3 and preserves the canonica
 });
 test('compressed app is the v15.3 source and inherits the center appearance', () => {
   const wrapper = read('assets/reconcile-v15.3/universal-reconciler-v15.3.html');
+  const hub = read('assets/tools-reconcile-hub.js');
   assert.match(wrapper, /DecompressionStream\('gzip'\)/);
   assert.match(wrapper, /universal-reconciler-v15\.3\.part/);
   const chunks = [1, 2, 3, 4, 5].map(number => {
