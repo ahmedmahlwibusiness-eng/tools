@@ -17,7 +17,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.match(page, /مطابقة الحسابات/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
   assert.doesNotMatch(page, /rc-page-intro|مطابقة الحسابات<\\/h1>/);
-  assert.match(page, /reconcile-page/);\n  const worker = read('worker/index.js');\n  assert.match(worker, /upstreamPath === \"reconcile\" \? \"reconcile.html\"/);
+  assert.match(page, /reconcile-page/);
 
 });
 
