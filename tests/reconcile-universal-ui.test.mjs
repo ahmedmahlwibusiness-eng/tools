@@ -26,6 +26,8 @@ test('reconciliation hub provides Universal v15.3 and preserves the existing mat
   assert.match(hub, /pythonRenderer\.mount\(view/);
   assert.match(hub, /activate\('universal', false\)/);
   assert.match(hub, /tg-universal-reconciler-height/);
+  assert.match(hub, /routeName === 'reconcile'/);
+  assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
 });
 
