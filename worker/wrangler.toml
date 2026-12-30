@@ -77,6 +77,10 @@ class_name = "TeamTaskStore"
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
 
+[[durable_objects.bindings]]
+name = "GUEST_LINK_STORE"
+class_name = "GuestLinkStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -157,6 +161,10 @@ class_name = "TeamTaskStore"
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
 
+[[previews.durable_objects.bindings]]
+name = "GUEST_LINK_STORE"
+class_name = "GuestLinkStore"
+
 [[previews.d1_databases]]
 binding = "PLATFORM_CORE_PREVIEW_DB"
 database_name = "preview-test"
@@ -181,3 +189,7 @@ new_sqlite_classes = ["TeamTaskStore"]
 [[migrations]]
 tag = "v7"
 new_sqlite_classes = ["CustodyStore"]
+
+[[migrations]]
+tag = "v8"
+new_sqlite_classes = ["GuestLinkStore"]
