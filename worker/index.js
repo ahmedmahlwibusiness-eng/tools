@@ -3691,10 +3691,10 @@ export default {
       if (!env.GUEST_LINK_STORE) return json({ error: { message: "خدمة روابط الضيوف غير مربوطة بالخادم." } }, 503, cors);
       const guestStore = env.GUEST_LINK_STORE.get(env.GUEST_LINK_STORE.idFromName("guest-links-v1"));
       if (url.pathname === "/api/guest/redeem" && request.method === "POST") {
-        return guestStore.fetch(new Request("https://guest-store/redeem", { method: "POST", headers: { "Content-Type": "application/json" }, body: await request.text() }));
+        return guestStore.fetch(new Request("https://guest-store/redeem", { method: "POST", headers: { "Content-Type": "application/json" }, body: await request.text() })).then(async response => json(await response.json().catch(() => ({})), response.status, cors));
       }
       if (url.pathname === "/api/guest/verify" && request.method === "GET") {
-        return guestStore.fetch(new Request("https://guest-store/verify", { method: "GET", headers: { "Authorization": request.headers.get("Authorization") || "" } }));
+        return guestStore.fetch(new Request("https://guest-store/verify", { method: "GET", headers: { "Authorization": request.headers.get("Authorization") || "" } })).then(async response => json(await response.json().catch(() => ({})), response.status, cors));
       }
       if (url.pathname === "/api/guest-links" && (request.method === "GET" || request.method === "POST")) {
         let actor;
@@ -3705,7 +3705,7 @@ export default {
         if (request.method === "GET") {
           const target = new URL("https://guest-store/list");
           target.searchParams.set("ownerKey", ownerKey);
-          return guestStore.fetch(new Request(target));
+          return guestStore.fetch(new Request(target)).then(async response => json(await response.json().catch(() => ({})), response.status, cors));
         }
         let body;
         try { body = await request.json(); }
