@@ -3288,7 +3288,7 @@ async function proxyToolsSite(request, url, env) {
     ? PDF_PYODIDE_PREVIEW_TOOLS_UPSTREAM
     : isKnownPreview ? PREVIEW_TOOLS_UPSTREAM : configuredPreviewBase;
   const upstreamBase = isPreview ? (previewBase.endsWith("/") ? previewBase : previewBase + "/") : TOOLS_UPSTREAM;
-  const filePath = upstreamPath || "index.html";
+  // GitHub Pages requires the .html suffix for standalone tool pages.\n  // The public Worker route is intentionally extensionless (/tools/reconcile).\n  const normalizedPath = upstreamPath === "reconcile" ? "reconcile.html" : upstreamPath;\n  const filePath = normalizedPath || "index.html";
   const upstreamUrl = new URL(filePath, upstreamBase);
   upstreamUrl.search = url.search;
 

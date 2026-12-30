@@ -50,25 +50,9 @@
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;height:calc(100vh - 112px);min-height:720px;border:0;border-radius:0;background:var(--card,#fff);';
-      frame.addEventListener('load', function () {
-        function fitNativeFrame() {
-          try {
-            var doc = frame.contentDocument;
-            if (!doc) return;
-            var h = Math.max(doc.documentElement ? doc.documentElement.scrollHeight : 0, doc.body ? doc.body.scrollHeight : 0);
-            if (h > 0) frame.style.height = Math.max(720, Math.min(1800, h + 12)) + 'px';
-          } catch (_) {}
-        }
-        fitNativeFrame();
-        try {
-          var doc = frame.contentDocument;
-          if (doc && typeof ResizeObserver !== 'undefined') {
-            var ro = new ResizeObserver(fitNativeFrame);
-            if (doc.documentElement) ro.observe(doc.documentElement);
-            if (doc.body) ro.observe(doc.body);
-          }
-        } catch (_) {}
-      });
+      // The v15.3 document reports its own content height through postMessage.
+      // Do not observe the iframe document with ResizeObserver: changing iframe height
+      // changes its viewport and can create an undelivered-notifications loop.
       universalFrame = frame;
       view.appendChild(frame);
     }
