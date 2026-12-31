@@ -130,7 +130,7 @@
             return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+idToken},body:JSON.stringify({toolId:'rec',label:'رابط ضيف — مطابقة الحسابات',expiresInDays:days,maxUses:maxUses}),cache:'no-store'});
           }).then(function(response){return response.json().then(function(payload){if(!response.ok)throw new Error(payload.error&&payload.error.message||'تعذّر إنشاء الرابط.');return payload})})
           .then(function(payload){
-            var target=new URL(g.location.href);target.searchParams.delete('guest');target.searchParams.set('guest',payload.token);target.hash='';
+            var target=new URL('reconcile.html',g.location.href);target.search='';target.hash='';target.searchParams.set('guest',payload.token);
             var value=target.href;
             if(g.navigator.clipboard&&g.navigator.clipboard.writeText){
               return g.navigator.clipboard.writeText(value).then(function(){g.TG.toast('تم إنشاء رابط ضيف المطابقة ونسخه ✓')},function(){fallbackCopy(value);g.TG.toast('تم إنشاء الرابط؛ انسخه من الحافظة إذا لم يظهر تلقائياً.')});
