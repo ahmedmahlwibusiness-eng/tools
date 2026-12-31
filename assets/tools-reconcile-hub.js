@@ -139,7 +139,7 @@
           }).catch(function(error){g.TG.toast(error.message||'تعذّر إنشاء رابط الضيف.')}).finally(function(){share.disabled=false});
         },'primary');
         var manage=node('a','btn','إدارة روابط المطابقة');manage.href='guest-links.html';
-        actions.appendChild(share);actions.appendChild(manage);shell.appendChild(actions);
+        actions.appendChild(share);actions.appendChild(manage);shell.insertBefore(actions,panel);
       }).catch(function(){});
     }
     function fallbackCopy(value){
