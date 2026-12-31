@@ -653,7 +653,22 @@ function paintCards(){
 /* ---------- بوابة الأعضاء ---------- */
 function syncEmail(j){var u=j&&j.users&&j.users[0];if(u&&u.email&&session&&u.email!==session.email){session.email=u.email;store.set('auth',session);paintAuth();paintNav();paintCards()}}
 function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:'هذه الأداة متاحة للحسابات المصرّح بها فقط'}),el('span',{text:'استخدم اسم المستخدم المخصص لك، أو تواصل مع مدير النظام لإنشاء حساب.'}),btn('تسجيل الدخول','user',goLogin,'primary')])}
-function verify(){return getToken().then(function(t){if(!t)return false;if(session&&session.internal===true){var base=workerBase();return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+t}}).then(function(r){if(r.status===401){saveSession(null);return false}return r.ok}).catch(function(){return false})}return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function verify(){return getToken().then(function(t){if(!t)return false;if(guestSession&&guestSession.token&&!loggedIn()){var base=workerBase();return fetch(base+'/api/guest/verify',{headers:{Authorization:'Bearer '+t},cache:'no-store'}).then(function(r){return r.ok}).catch(function(){return false})}if(session&&session.internal===true){var base=workerBase();return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+t}}).then(function(r){if(r.status===401){saveSession(null);return false}return r.ok}).catch(function(){return false})}return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function ensureGuestSession(){
+ if(loggedIn())return Promise.resolve(false);
+ if(guestSession&&guestSession.token)return verify().then(function(ok){if(ok)return true;guestSession=null;try{sessionStorage.removeItem('tg:guest-session')}catch(e){}return redeemFromUrl(workerBase())});
+ var saved=null;try{saved=JSON.parse(sessionStorage.getItem('tg:guest-session')||'null')}catch(e){}
+ if(saved&&saved.token){guestSession=saved;return verify().then(function(ok){if(ok)return true;guestSession=null;try{sessionStorage.removeItem('tg:guest-session')}catch(e){}return redeemFromUrl(workerBase())})}
+ return redeemFromUrl(workerBase());
+}
+function redeemFromUrl(base){
+ var params=new URLSearchParams(location.search),linkToken=params.get('guest');
+ if(!linkToken)return Promise.resolve(false);
+ if(!base)return Promise.reject(new Error('رابط خادم الأدوات غير مضبوط.'));
+ return fetch(base+'/api/guest/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:linkToken}),cache:'no-store'})
+  .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'رابط الضيف غير صالح.');return data})})
+  .then(function(data){guestSession=data;try{sessionStorage.setItem('tg:guest-session',JSON.stringify(data))}catch(e){}params.delete('guest');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);return true});
+}
 function gate(node,render){var tk=0;
  function run(){var my=++tk;node.textContent='';
   if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
