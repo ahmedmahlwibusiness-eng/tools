@@ -671,12 +671,14 @@ function redeemFromUrl(base){
 }
 function gate(node,render){var tk=0;
  function run(){var my=++tk;node.textContent='';
-  if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
-  node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
-  verify().then(function(ok){if(my!==tk)return;node.textContent='';
-   if(ok)render(node);
-   else if(!loggedIn())node.appendChild(lockCard());
-   else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})}
+  ensureGuestSession().then(function(isGuest){
+   if(my!==tk)return;
+   if(isGuest){node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من رابط الضيف…'}));return verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){var toolId=String(node.getAttribute('data-tool')||'');if(guestSession.toolId!==toolId){node.appendChild(el('div',{'class':'auth-card'},[el('b',{text:'هذا الرابط لا يتيح الوصول إلى هذه الأداة.'})]));return}render(node);node.appendChild(el('p',{'class':'auth-note guest-session-note',text:'وضع الضيف: المعالجة محلية داخل المتصفح، ولا تحفظ الملفات ضمن حساب عضو.'}))}else node.appendChild(lockCard())})}
+   if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
+   node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
+   verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){render(node)}else if(!loggedIn())node.appendChild(lockCard());else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})
+  }).catch(function(error){if(my!==tk)return;node.textContent='';node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:error.message||'تعذّر فتح رابط الضيف.'}),btn('إعادة المحاولة',null,run)]))})
+ }
  authSubs.push(run);run()}
 
 /* ---------- هيكل الصفحة: الرأس والتنقل والتذييل ---------- */
