@@ -295,7 +295,7 @@ var AUTH_KEY=(C['مفتاح Firebase']||'').trim(),LOGIN_URL='login.html';
 var FIREBASE_PROJECT_ID=String(C['معرف مشروع Firebase']||'tatwir-aldhaat-cef26').trim();
 var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.firebaseapp.com').trim();
 var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
-var session=store.get('auth',null),authSubs=[],loginFlowInProgress=false;
+var session=store.get('auth',null),guestSession=null,authSubs=[],loginFlowInProgress=false;
 function loggedIn(){return !!(session&&((session.internal===true&&session.token)||session.refresh))}
 function saveSession(s){var was=loggedIn(),previousAppearanceAccount=appearanceIdentity();session=s;store.set('auth',s);paintAuth();var nextAppearanceAccount=appearanceIdentity();if(!nextAppearanceAccount)resetAppearanceForGuest();else if(previousAppearanceAccount!==nextAppearanceAccount)loadAccountAppearance(true);if(loggedIn()&&!onLoginPage()){loadRemindersWidget();loadSystemInspectorWidget();}if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
 function authClient(){
@@ -384,7 +384,7 @@ function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Conte
 function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
 function canResetOwnerAccount(){return !(session&&session.internal===true&&session.role!=='owner')}
-function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.internal===true){if(session.exp>Date.now())return Promise.resolve(session.token);saveSession(null);return Promise.resolve(null)}if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+function getToken(){if(guestSession&&guestSession.token&&!loggedIn())return Promise.resolve(guestSession.token);if(!loggedIn())return Promise.resolve(null);if(session.internal===true){if(session.exp>Date.now())return Promise.resolve(session.token);saveSession(null);return Promise.resolve(null)}if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
 function accountProfileRequest(method,data){
  var base=workerBase();
  return getToken().then(function(token){
@@ -651,15 +651,33 @@ function paintCards(){
 /* ---------- بوابة الأعضاء ---------- */
 function syncEmail(j){var u=j&&j.users&&j.users[0];if(u&&u.email&&session&&u.email!==session.email){session.email=u.email;store.set('auth',session);paintAuth();paintNav();paintCards()}}
 function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:'هذه الأداة متاحة للحسابات المصرّح بها فقط'}),el('span',{text:'استخدم اسم المستخدم المخصص لك، أو تواصل مع مدير النظام لإنشاء حساب.'}),btn('تسجيل الدخول','user',goLogin,'primary')])}
-function verify(){return getToken().then(function(t){if(!t)return false;if(session&&session.internal===true){var base=workerBase();return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+t}}).then(function(r){if(r.status===401){saveSession(null);return false}return r.ok}).catch(function(){return false})}return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function verify(){return getToken().then(function(t){if(!t)return false;if(guestSession&&guestSession.token&&!loggedIn()){var base=workerBase();return fetch(base+'/api/guest/verify',{headers:{Authorization:'Bearer '+t},cache:'no-store'}).then(function(r){return r.ok}).catch(function(){return false})}if(session&&session.internal===true){var base=workerBase();return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+t}}).then(function(r){if(r.status===401){saveSession(null);return false}return r.ok}).catch(function(){return false})}return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function ensureGuestSession(){
+ if(loggedIn())return Promise.resolve(false);
+ if(guestSession&&guestSession.token)return verify().then(function(ok){if(ok)return true;guestSession=null;try{sessionStorage.removeItem('tg:guest-session')}catch(e){}return redeemFromUrl(workerBase())});
+ var saved=null;try{saved=JSON.parse(sessionStorage.getItem('tg:guest-session')||'null')}catch(e){}
+ if(saved&&saved.token){guestSession=saved;return verify().then(function(ok){if(ok)return true;guestSession=null;try{sessionStorage.removeItem('tg:guest-session')}catch(e){}return redeemFromUrl(workerBase())})}
+ return redeemFromUrl(workerBase());
+}
+function redeemFromUrl(base){
+ var params=new URLSearchParams(location.search),linkToken=params.get('guest');
+ if(!linkToken)return Promise.resolve(false);
+ if(!base)return Promise.reject(new Error('رابط خادم الأدوات غير مضبوط.'));
+ return fetch(base+'/api/guest/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:linkToken}),cache:'no-store'})
+  .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'رابط الضيف غير صالح.');return data})})
+  .then(function(data){guestSession=data;try{sessionStorage.setItem('tg:guest-session',JSON.stringify(data))}catch(e){}params.delete('guest');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);return true});
+}
+
 function gate(node,render){var tk=0;
  function run(){var my=++tk;node.textContent='';
-  if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
-  node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
-  verify().then(function(ok){if(my!==tk)return;node.textContent='';
-   if(ok)render(node);
-   else if(!loggedIn())node.appendChild(lockCard());
-   else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})}
+  ensureGuestSession().then(function(isGuest){
+   if(my!==tk)return;
+   if(isGuest){node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من رابط الضيف…'}));return verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){var toolId=String(node.getAttribute('data-tool')||'');if(guestSession.toolId!==toolId){node.appendChild(el('div',{'class':'auth-card'},[el('b',{text:'هذا الرابط لا يتيح الوصول إلى هذه الأداة.'})]));return}render(node);node.appendChild(el('p',{'class':'auth-note guest-session-note',text:'وضع الضيف: الجلسة مستقلة ومؤقتة ولا تحفظ في حساب عضو. تُرسل بيانات الحركات اللازمة إلى خدمة الذكاء الاصطناعي لإجراء المطابقة.'}))}else node.appendChild(lockCard())})}
+   if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
+   node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
+   verify().then(function(ok){if(my!==tk)return;node.textContent='';if(ok){render(node)}else if(!loggedIn())node.appendChild(lockCard());else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})
+  }).catch(function(error){if(my!==tk)return;node.textContent='';node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:error.message||'تعذّر فتح رابط الضيف.'}),btn('إعادة المحاولة',null,run)]))})
+ }
  authSubs.push(run);run()}
 
 /* ---------- هيكل الصفحة: الرأس والتنقل والتذييل ---------- */

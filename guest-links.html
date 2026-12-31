@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243a"><title>إدارة روابط ضيوف المطابقة - مركز الأدوات</title>
+<link rel="stylesheet" href="assets/tools.css?v=53">
+<style>
+.guest-admin{max-width:1100px;margin:2rem auto;padding:1.2rem}.guest-panel{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:1.2rem;margin:1rem 0;box-shadow:0 10px 30px #14243a0b}
+.guest-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.8rem}.guest-field{display:grid;gap:.4rem;font-weight:600}.guest-field input,.guest-field select{min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);color:inherit}
+.guest-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}.guest-list{display:grid;gap:.7rem}.guest-row{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:center;border:1px solid var(--line);border-radius:13px;padding:.9rem}.guest-meta{display:flex;gap:.5rem;flex-wrap:wrap;color:var(--muted);font-size:.85rem}.guest-status{font-size:.8rem;border-radius:30px;padding:.25rem .6rem;background:var(--surface,#f2f4f7)}.guest-note{color:var(--muted);line-height:1.7}@media(max-width:600px){.guest-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap guest-admin">
+<header class="workspace-hero"><div class="workspace-hero-copy"><span class="workspace-eyebrow">SECURITY / ACCESS</span><h1>إدارة روابط الضيوف</h1><p>أنشئ روابط مؤقتة لأداة واحدة، وتابع استخدامها أو ألغِ الوصول فوراً.</p></div></header>
+<section class="guest-panel">
+<h2>إنشاء رابط ضيف لمطابقة الحسابات</h2>
+<p class="guest-note">تتيح هذه الصفحة إنشاء روابط مؤقتة لأداة مطابقة الحسابات فقط. يعالج الضيف الملفات التي يرفعها ضمن جلسة مستقلة ولا يحصل على وصول لبيانات الأعضاء.</p>
+<form id="guest-create-form">
+<div class="guest-grid">
+<label class="guest-field">الأداة<select id="guest-tool" required><option value="rec">مطابقة الحسابات والملفات</option></select></label>
+<label class="guest-field">اسم الرابط<input id="guest-label" maxlength="80" required placeholder="مثال: تجربة أداة المطابقة"></label>
+<label class="guest-field">مدة الصلاحية بالأيام<input id="guest-days" type="number" min="1" max="90" value="7" required></label>
+<label class="guest-field">عدد مرات الاستخدام<input id="guest-max-uses" type="number" min="1" max="10000" placeholder="اتركه فارغاً دون حد"></label>
+</div>
+<div class="guest-actions"><button class="btn primary" type="submit" id="guest-create">إنشاء الرابط ونسخه</button><button class="btn" type="button" id="guest-refresh">تحديث القائمة</button></div>
+<p id="guest-status" class="guest-note" role="status" aria-live="polite"></p>
+<div id="guest-created-link" hidden></div>
+</form>
+</section>
+<section class="guest-panel"><h2>الروابط الحالية</h2><div id="guest-links-list" class="guest-list"><p class="guest-note">جارٍ تحميل الروابط…</p></div></section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script><script src="assets/core.js?v=91"></script><script src="assets/guest-links.js?v=1"></script>
+<script>TG.init();</script>
+</body></html>

@@ -542,6 +542,29 @@ function reconTool(node){
       ])
     ]);
     var aiBox=AI.panel(null,'rec');
+    if(G.loggedIn&&G.loggedIn()){
+      var guestActions=el('div',{'class':'guest-share-toolbar'});
+      var share=btn('إنشاء رابط ضيف للمطابقة','external-link',function(){
+        var days=Number(window.prompt('مدة رابط المطابقة بالأيام (1 إلى 90):','7'));
+        if(!Number.isInteger(days)||days<1||days>90)return;
+        var raw=window.prompt('الحد الأقصى لمرات الاستخدام؟ اتركه فارغاً دون حد.','');
+        if(raw===null)return;
+        var maxUses=raw.trim()===''?null:Number(raw);
+        if(maxUses!==null&&(!Number.isInteger(maxUses)||maxUses<1||maxUses>10000)){toast('أدخل عدداً صحيحاً من 1 إلى 10000.');return}
+        share.disabled=true;
+        var base=String((G.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\\/$/,'');
+        G.getIdToken().then(function(token){
+          if(!base||!token)throw new Error('سجّل الدخول بحساب مخوّل لإنشاء روابط الضيوف.');
+          return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({toolId:'rec',label:'رابط ضيف — مطابقة الحسابات',expiresInDays:days,maxUses:maxUses}),cache:'no-store'})
+            .then(function(response){return response.json().then(function(data){if(!response.ok)throw new Error(data.error&&data.error.message||'تعذّر إنشاء الرابط.');return data})});
+        }).then(function(data){
+          var target=new URL('reconcile.html',location.href);target.searchParams.set('guest',data.token);
+          if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(target.href).then(function(){toast('تم إنشاء رابط ضيف المطابقة ونسخه ✓')},function(){G.copy(target.href);toast('تم إنشاء الرابط؛ حاول نسخه من الحافظة إذا لم يظهر تلقائياً.')})}G.copy(target.href);toast('تم إنشاء رابط الضيف.');
+        }).catch(function(error){toast(error.message||'تعذّر إنشاء رابط الضيف.')}).finally(function(){share.disabled=false});
+      },'primary');
+      var manage=el('a',{'class':'btn',href:'guest-links.html',text:'إدارة روابط المطابقة'});
+      guestActions.appendChild(share);guestActions.appendChild(manage);node.appendChild(guestActions);
+    }
     var note=el('p',{'class':'tgt-note',text:
       'تتم قراءة صفحات PDF وتحليل صفوف Excel لاستخراج الحركات والمراجع وإجراء المطابقة. لا تُعتمد المطابقة لمجرد تشابه المبلغ؛ المرجع والعملة والاتجاه والمبلغ عناصر التحقق الأساسية. الاقتراحات غير المؤكدة تحتاج اعتمادك.'
     });
