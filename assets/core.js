@@ -1867,5 +1867,5 @@ function init(){
 }
 
 installGlobalErrorHandlers();
-window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,showError:showError,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init,initAppearanceOnly:initAppearanceOnly,openAppearanceSettings:openAppearanceSettings};
+window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,showError:showError,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,isGuestSession:function(){return !!(guestSession&&guestSession.token&&!loggedIn())},getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init,initAppearanceOnly:initAppearanceOnly,openAppearanceSettings:openAppearanceSettings};
 })();
