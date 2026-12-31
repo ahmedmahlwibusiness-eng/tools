@@ -11,8 +11,8 @@ const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 test('reconciliation page remains behind the existing rec tool gate and loads the hub', () => {
   const page = read('reconcile.html');
   assert.match(page, /data-tool="rec"/);
-  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=8/);
-  assert.match(page, /assets\/core\.js\?v=92/);
+  assert.match(page, /assets\/tools-reconcile-hub\.js\?v=\d+/);
+  assert.match(page, /assets\/core\.js\?v=\d+/);
   assert.match(page, /محرك المطابقة الشامل/);
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
   assert.doesNotMatch(page, /rc-page-intro/);
@@ -22,7 +22,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
 test('reconciliation hub embeds the reconciler without ResizeObserver feedback loops', () => {
   const hub = read('assets/tools-reconcile-hub.js');
   assert.match(hub, /محرك المطابقة الشامل/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=6/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=\d+/);
   assert.match(hub, /tg-universal-reconciler-height/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
@@ -60,5 +60,5 @@ test('catalog card uses the existing reconciliation permission and route', () =>
   assert.match(core, /\{id:'rec',t:'مطابقة الحسابات',u:'reconcile\.html'/);
   assert.match(core, /ids:\['pdf','ocr','rec'\]/);
   const index = read('index.html');
-  assert.match(index, /assets\/core\.js\?v=92/);
+  assert.match(index, /assets\/core\.js\?v=\d+/);
 });

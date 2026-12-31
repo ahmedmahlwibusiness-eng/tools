@@ -1650,6 +1650,24 @@ let customNotes = new Map();
 let hasRunOnce = false;
 let needsRerun = false;
 
+const GUEST_SESSION_MODE = (() => {
+  try { return !!(window.parent && window.parent !== window && window.parent.TG &&
+    typeof window.parent.TG.isGuestSession === 'function' && window.parent.TG.isGuestSession()); }
+  catch (_) { return false; }
+})();
+const guestEphemeralPreferences = new Map();
+function readStoredPreference(key, fallback) {
+  if(GUEST_SESSION_MODE) return guestEphemeralPreferences.has(key) ? guestEphemeralPreferences.get(key) : fallback;
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === null ? fallback : value;
+  } catch (_) { return fallback; }
+}
+function writeStoredPreference(key, value) {
+  if(GUEST_SESSION_MODE) { guestEphemeralPreferences.set(key, String(value)); return; }
+  try { window.localStorage.setItem(key, value); } catch (_) {}
+}
+
 let cfg = {
   mode: 'balances',          // 'balances' | 'transactions'
   signMode: 'same',          // 'same' | 'opposite' | 'abs'
@@ -1678,11 +1696,12 @@ let cfg = {
   protectExcel: true,
   excelPass: 'AM2026'
 };
-try{
-  cfg.aliases = localStorage.getItem('mutabaqa_v12_aliases') || localStorage.getItem('mutabaqa_v10_aliases') || '';
-  const savedPass = localStorage.getItem('mutabaqa_v15_excel_pass');
+cfg.aliases = GUEST_SESSION_MODE ? '' :
+  (readStoredPreference('mutabaqa_v12_aliases', '') || readStoredPreference('mutabaqa_v10_aliases', ''));
+if(!GUEST_SESSION_MODE){
+  const savedPass = readStoredPreference('mutabaqa_v15_excel_pass', null);
   if(savedPass !== null) cfg.excelPass = savedPass;
-}catch(_){}
+}
 
 let ui = {
   statusFilter: 'all',
@@ -3263,7 +3282,7 @@ function syncCfgFromDOM(){
   cfg.categoryRules = $('cfgCatRules').value;
   cfg.partitionMap = $('cfgPartMap').value;
   cfg.aliases = $('cfgAlias').value;
-  try{ localStorage.setItem('mutabaqa_v12_aliases', cfg.aliases); }catch(_){}
+  writeStoredPreference('mutabaqa_v12_aliases', cfg.aliases);
 }
 
 
@@ -3744,7 +3763,7 @@ function renderOutput(){
   };
   $('txtExcelPass').oninput = e => {
     cfg.excelPass = e.target.value;
-    try{ localStorage.setItem('mutabaqa_v15_excel_pass', cfg.excelPass); }catch(_){}
+    if(!GUEST_SESSION_MODE) writeStoredPreference('mutabaqa_v15_excel_pass', cfg.excelPass);
   };
   $('btnExportExcel').onclick = () => exportExcelReport().catch(err => {
     console.error(err);
@@ -4228,15 +4247,15 @@ $('btnSaveTpl').onclick = () => {
   const name = prompt('أدخل اسماً لحفظ هذا القالب (الأعمدة + القواعد + التصنيفات + المرادفات):', 'قالب افتراضي');
   if(!name) return;
   try{
-    const store = JSON.parse(localStorage.getItem('mutabaqa_v12_tpls') || '{}');
+    const store = JSON.parse(readStoredPreference('mutabaqa_v12_tpls', '{}') || '{}');
     store[name] = {cfg: {...cfg}, pairNames: pairs.map(p => ({role: p.role, aName: F[0]?.names[p.a], bName: F[1]?.names[p.b]}))};
-    localStorage.setItem('mutabaqa_v12_tpls', JSON.stringify(store));
+    writeStoredPreference('mutabaqa_v12_tpls', JSON.stringify(store));
     alert(`تم حفظ القالب "${name}" بنجاح.`);
   }catch(e){ alert('تعذر الحفظ: ' + e.message); }
 };
 $('btnLoadTpl').onclick = () => {
   try{
-    const store = JSON.parse(localStorage.getItem('mutabaqa_v12_tpls') || '{}');
+    const store = JSON.parse(readStoredPreference('mutabaqa_v12_tpls', '{}') || '{}');
     const names = Object.keys(store);
     if(!names.length){ alert('لا توجد قوالب محفوظة بعد.'); return; }
     const pick = prompt('القوالب المتوفرة:\n- ' + names.join('\n- ') + '\n\nاكتب اسم القالب المطلوب:', names[0]);
@@ -4336,7 +4355,7 @@ async function handleFiles(side, fileList){
 
 $('btnStartTop').onclick = triggerManualStart;
 initGuide();
-const setTheme = t => { document.documentElement.dataset.theme = t; try{ localStorage.setItem('mutabaqa_theme', t); }catch(_){} };
+const setTheme = t => { document.documentElement.dataset.theme = t; if(!GUEST_SESSION_MODE) writeStoredPreference('mutabaqa_theme', t); };
 function syncCenterAppearance(){
   try{
     if(window.self === window.top) return;
@@ -4346,7 +4365,7 @@ function syncCenterAppearance(){
     }
   }catch(_){}
 }
-try{ const t = localStorage.getItem('mutabaqa_theme'); if(t) setTheme(t); }catch(_){}
+if(!GUEST_SESSION_MODE){ const t = readStoredPreference('mutabaqa_theme', null); if(t) setTheme(t); }
 syncCenterAppearance();
 try{
   if(window.self !== window.top){

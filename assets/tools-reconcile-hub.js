@@ -74,7 +74,7 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'محرك المطابقة الشامل';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=6';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=7';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;min-height:720px;height:780px;border:0;border-radius:0;background:transparent;overflow:hidden;';
@@ -102,9 +102,51 @@
     }
 
     shell.appendChild(header);
-    shell.appendChild(panel);
     root.textContent = '';
     root.appendChild(shell);
+    function showGuestShareControls(){
+      if(!g.TG||!g.TG.loggedIn||!g.TG.loggedIn()||!g.TG.getIdToken)return;
+      var base=String((g.TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/$/,'');
+      if(!base)return;
+      g.TG.getIdToken().then(function(token){
+        if(!token)return null;
+        return fetch(base+'/api/guest-links',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(function(response){
+          if(!response.ok)return null;
+          return response.json();
+        });
+      }).then(function(data){
+        if(!data||!g.TG.loggedIn())return;
+        var actions=node('div','guest-share-toolbar');
+        actions.style.cssText='display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line,#dbe4ee)';
+        var share=g.TG.btn('إنشاء رابط ضيف للمطابقة','external-link',function(){
+          var days=Number(g.prompt('مدة رابط المطابقة بالأيام (1 إلى 90):','7'));
+          if(!Number.isInteger(days)||days<1||days>90)return;
+          var raw=g.prompt('الحد الأقصى لمرات الاستخدام؟ اتركه فارغاً دون حد.','');
+          if(raw===null)return;
+          var maxUses=raw.trim()===''?null:Number(raw);
+          if(maxUses!==null&&(!Number.isInteger(maxUses)||maxUses<1||maxUses>10000)){g.TG.toast('أدخل عدداً صحيحاً من 1 إلى 10000.');return}
+          share.disabled=true;
+          g.TG.getIdToken().then(function(idToken){
+            return fetch(base+'/api/guest-links',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+idToken},body:JSON.stringify({toolId:'rec',label:'رابط ضيف — مطابقة الحسابات',expiresInDays:days,maxUses:maxUses}),cache:'no-store'});
+          }).then(function(response){return response.json().then(function(payload){if(!response.ok)throw new Error(payload.error&&payload.error.message||'تعذّر إنشاء الرابط.');return payload})})
+          .then(function(payload){
+            var target=new URL('reconcile.html',g.location.href);target.search='';target.hash='';target.searchParams.set('guest',payload.token);
+            var value=target.href;
+            if(g.navigator.clipboard&&g.navigator.clipboard.writeText){
+              return g.navigator.clipboard.writeText(value).then(function(){g.TG.toast('تم إنشاء رابط ضيف المطابقة ونسخه ✓')},function(){fallbackCopy(value);g.TG.toast('تم إنشاء الرابط؛ انسخه من الحافظة إذا لم يظهر تلقائياً.')});
+            }
+            fallbackCopy(value);g.TG.toast('تم إنشاء رابط ضيف المطابقة.');
+          }).catch(function(error){g.TG.toast(error.message||'تعذّر إنشاء رابط الضيف.')}).finally(function(){share.disabled=false});
+        },'primary');
+        var manage=node('a','btn','إدارة روابط المطابقة');manage.href='guest-links.html';
+        actions.appendChild(share);actions.appendChild(manage);shell.insertBefore(actions,panel);
+      }).catch(function(){});
+    }
+    function fallbackCopy(value){
+      try{var input=node('textarea','');input.value=value;input.style.cssText='position:fixed;opacity:0';g.document.body.appendChild(input);input.select();g.document.execCommand('copy');input.remove()}catch(_){}
+    }
+    showGuestShareControls();
+    shell.appendChild(panel);
     mountUniversal();
   };
 })(window);
