@@ -1655,20 +1655,17 @@ const GUEST_SESSION_MODE = (() => {
     typeof window.parent.TG.isGuestSession === 'function' && window.parent.TG.isGuestSession()); }
   catch (_) { return false; }
 })();
+const guestEphemeralPreferences = new Map();
 function readStoredPreference(key, fallback) {
+  if(GUEST_SESSION_MODE) return guestEphemeralPreferences.has(key) ? guestEphemeralPreferences.get(key) : fallback;
   try {
-    const storage = GUEST_SESSION_MODE ? window.sessionStorage : window.localStorage;
-    const storedKey = GUEST_SESSION_MODE ? 'guest:' + key : key;
-    const value = storage.getItem(storedKey);
+    const value = window.localStorage.getItem(key);
     return value === null ? fallback : value;
   } catch (_) { return fallback; }
 }
 function writeStoredPreference(key, value) {
-  try {
-    const storage = GUEST_SESSION_MODE ? window.sessionStorage : window.localStorage;
-    const storedKey = GUEST_SESSION_MODE ? 'guest:' + key : key;
-    storage.setItem(storedKey, value);
-  } catch (_) {}
+  if(GUEST_SESSION_MODE) { guestEphemeralPreferences.set(key, String(value)); return; }
+  try { window.localStorage.setItem(key, value); } catch (_) {}
 }
 
 let cfg = {
