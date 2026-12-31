@@ -42,7 +42,7 @@ test('worker loader reads all nine raw bundle parts and registers the Python mod
 
 test('v9.4 opening-balance UI adapter remains intact while reconcile.html loads the new reconciler hub', () => {
   const html = fs.readFileSync(path.join(here, '..', 'reconcile.html'), 'utf8');
-  const hub = html.search(/assets\/tools-reconcile-hub\\.js\\?v=\\d+/);
+  const hub = html.search(/assets\/tools-reconcile-hub\.js\?v=\d+/);
   const initializer = html.indexOf('assets/tools.js');
   assert.ok(hub >= 0 && hub < initializer);
   assert.ok(!html.includes('assets/tools-opening.js'), 'legacy combined opening/movement UI is not loaded');
