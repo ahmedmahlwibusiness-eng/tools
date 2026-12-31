@@ -35,6 +35,7 @@ jobs:
           node --check assets/reconcile-v237-bridge.js
           node --check assets/tools-recon-v237.js
           node --check assets/tools-reconcile-hub.js
+          node --check assets/guest-links.js
           node --check assets/engine-ai.js
           node --check assets/reader.js
           node --check assets/ai-studio.js
@@ -59,6 +60,7 @@ jobs:
           node --check assets/tools-opening.js
           node --check assets/engine-ocr.js
           node --input-type=module --check < worker/employee-goals-store.js
+          node --input-type=module --check < worker/guest-link-store.js
           node --input-type=module --check < worker/index.js
           node --input-type=module --check < worker/services/python-client.js
       - name: Run project tests
