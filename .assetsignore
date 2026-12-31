@@ -9,3 +9,8 @@ tests/
 **/.git/
 services/
 contracts/
+desktop/
+experiments/
+scripts/
+.agents/
+tests.yml

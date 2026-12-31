@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="assets/tools.css?v=53">
+<link rel="stylesheet" href="assets/tools.css?v=55">
 </head>
 <body>
 <svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
@@ -25,12 +25,29 @@
 <main class="wrap tgt-wide">
 <h1 class="page-title">تحويل PDF إلى Excel</h1>
 <p class="page-lead">استخرج الجداول من ملفات PDF إلى Excel، وراجع البيانات وعدّلها قبل تنزيل المصنف.</p>
+<section id="pdf-universal-options" class="card" aria-label="خيارات التصدير العامة لأي مستند" style="margin-bottom:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+    <label for="pdf-sheet-mode" style="display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.9rem">
+      <span>تخطيط أوراق Excel:</span>
+      <select id="pdf-sheet-mode" name="sheet_mode" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line,#cbd5e1);background:var(--surface,#fff);color:inherit;font:inherit">
+        <option value="auto">تلقائي (حسب بنية المستند)</option>
+        <option value="single_sheet">ورقة واحدة مدمجة (لجميع الصفحات)</option>
+        <option value="per_page">ورقة مستقلة لكل صفحة</option>
+      </select>
+    </label>
+    <label for="pdf-strip-headers" style="display:inline-flex;align-items:center;gap:7px;font-size:.9rem;font-weight:500;cursor:pointer">
+      <input type="checkbox" id="pdf-strip-headers" name="strip_headers" checked>
+      <span>إزالة صفوف الترويسة المكررة عند الدمج</span>
+    </label>
+  </div>
+  <small style="color:var(--muted,#64748b)">متوافق مع أي مستند: فواتير، كشوفات، قوائم جرد، موارد بشرية وتقارير.</small>
+</section>
 <div class="tgt" data-tool="pdf"></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script>
-<script src="assets/core.js?v=91"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=93"></script>
 <script src="assets/engine-pdf.js?v=5"></script>
 <script src="assets/engine-recon.js?v=6"></script>
 <script src="assets/engine-xl.js?v=5"></script>
@@ -38,7 +55,7 @@
 <script src="assets/engine-ai.js?v=12"></script>
 <script src="assets/reader.js?v=8"></script>
 <script src="assets/pdf-smart-adapter.js?v=2"></script>
-<script src="assets/pdf-python.js?v=8"></script>
+<script src="assets/pdf-python.js?v=9"></script>
 
 <script src="assets/tools.js?v=32"></script>
 </body>

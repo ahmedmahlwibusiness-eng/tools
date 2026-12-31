@@ -5,17 +5,24 @@
 <meta name="theme-color" content="#14243a"><title>إدارة التكليفات المشتركة | مركز الأدوات</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/tools.css?v=53"><link rel="stylesheet" href="assets/team-tasks.css?v=1">
+<link rel="stylesheet" href="assets/tools.css?v=55"><link rel="stylesheet" href="assets/team-tasks.css?v=2">
 </head><body><div id="chrome"></div>
 <main class="wrap team-tasks-page">
 <section class="tt-hero"><div><span class="tt-kicker">WORKFLOW / إدارة العمل</span><h1>إدارة التكليفات المشتركة</h1><p>وزّع الأعمال، تابع التقدم، وراجع الإنجاز من مساحة مركزية واحدة.</p></div><div class="tt-hero-icon" aria-hidden="true">✓</div></section>
 <section id="tt-gate" class="tt-panel" aria-live="polite">جارٍ التحقق من صلاحية الدخول...</section>
 <div id="tt-app" hidden>
-<div class="tt-stats" id="tt-stats"></div>
+<div class="tt-stats" id="tt-stats" role="group" aria-label="ملخص التكليفات وتصفية سريعة"></div>
 <div id="tt-overdue-alert" class="tt-alert" role="status" hidden></div><section id="tt-reports" class="tt-panel tt-reports" hidden><div class="tt-report-head"><div><h2>تقارير الأداء</h2><p>تقارير الأقسام والموظفين مع إمكانية تحديد فترة التقرير.</p></div><button type="button" class="tt-action" id="tt-export-report">تصدير التقارير CSV</button></div><div class="tt-report-filters"><label>من تاريخ التسليم<input type="date" id="tt-report-from"></label><label>إلى تاريخ التسليم<input type="date" id="tt-report-to"></label></div><div class="tt-table-wrap"><table><thead><tr><th>القسم</th><th>الإجمالي</th><th>نشطة</th><th>متأخرة</th><th>بانتظار المراجعة</th><th>معتمدة</th></tr></thead><tbody id="tt-report-rows"></tbody></table></div><p id="tt-report-empty" class="tt-empty" hidden>لا توجد بيانات أقسام ضمن الفترة المحددة.</p><h3>تقرير أداء الموظفين</h3><div class="tt-table-wrap"><table><thead><tr><th>الموظف</th><th>الإجمالي</th><th>نشطة</th><th>متأخرة</th><th>بانتظار المراجعة</th><th>معتمدة</th></tr></thead><tbody id="tt-employee-report-rows"></tbody></table></div><p id="tt-employee-report-empty" class="tt-empty" hidden>لا توجد بيانات موظفين ضمن الفترة المحددة.</p></section><section class="tt-layout">
 <div class="tt-main">
 <div class="tt-panel tt-toolbar"><div><h2>التكليفات</h2><p>تعرض القائمة التكليفات المرتبطة بحسابك أو بنطاق إدارتك.</p></div>
-<div class="tt-filters"><input id="tt-search" type="search" placeholder="ابحث في التكليفات"><select id="tt-status"><option value="">كل الحالات</option><option value="assigned">مسند</option><option value="in_progress">قيد التنفيذ</option><option value="pending_review">بانتظار المراجعة</option><option value="returned">معاد للتعديل</option><option value="approved">معتمد</option><option value="overdue">متأخرة</option><option value="due_soon">قريبة التسليم (3 أيام)</option></select></div></div>
+<div class="tt-filters">
+  <input id="tt-search" type="search" placeholder="ابحث في التكليفات">
+  <select id="tt-status" aria-label="تصفية حسب الحالة"><option value="">كل الحالات</option><option value="assigned">مسند</option><option value="in_progress">قيد التنفيذ</option><option value="pending_review">بانتظار المراجعة</option><option value="returned">معاد للتعديل</option><option value="approved">معتمد</option><option value="overdue">متأخرة</option><option value="due_soon">قريبة التسليم (3 أيام)</option></select>
+  <select id="tt-priority-filter" aria-label="تصفية حسب الأولوية"><option value="">كل الأولويات</option><option value="urgent">عاجلة</option><option value="high">عالية</option><option value="normal">عادية</option><option value="low">منخفضة</option></select>
+  <select id="tt-dept-filter" aria-label="تصفية حسب القسم"><option value="">كل الأقسام</option></select>
+  <select id="tt-assignee-filter" aria-label="تصفية حسب الموظف المسؤول"><option value="">كل الموظفين</option></select>
+  <label class="tt-filter-check"><input type="checkbox" id="tt-hide-approved"><span>إخفاء المعتمدة</span></label>
+</div></div>
 <div id="tt-list" class="tt-list"></div>
 </div>
 <aside class="tt-side">
@@ -34,5 +41,5 @@
 <section class="tt-panel tt-detail" id="tt-detail" hidden></section>
 </div></main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=10"></script><script src="assets/core.js?v=91"></script><script>TG.init()</script><script src="assets/team-tasks.js?v=1"></script>
+<script src="assets/config.js?v=10"></script><script src="assets/core.js?v=93"></script><script>TG.init()</script><script src="assets/team-tasks.js?v=2"></script>
 </body></html>

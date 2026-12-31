@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="assets/tools.css?v=53">
-<link rel="stylesheet" href="assets/account-tree.css?v=9">
+<link rel="stylesheet" href="assets/tools.css?v=55">
+<link rel="stylesheet" href="assets/account-tree.css?v=10">
 </head>
 <body>
 <div id="chrome"></div>
@@ -24,7 +24,18 @@
       <div class="at-title-row"><span class="at-title-icon" aria-hidden="true">⑂</span><div><span class="at-kicker" id="at-kicker">TREE BUILDER</span><h1 id="at-page-title">منشئ الأشجار المحاسبية والإدارية</h1><p id="at-page-subtitle">أنشئ ثلاثة أنواع من الأشجار في مساحة واحدة، مع حفظ مستقل لكل شجرة.</p></div></div>
     </div>
     <div class="at-head-actions">
+      <select id="at-export-profile" class="at-btn secondary at-inline-select" aria-label="تنسيق تصدير Excel">
+        <option value="general">تصدير: عام</option>
+        <option value="onyx">تصدير: Onyx Pro</option>
+      </select>
       <button id="at-export-excel" class="at-btn primary" type="button">تصدير Excel</button>
+      <select id="at-template-select" class="at-btn secondary at-inline-select" aria-label="اختر قالب بداية جاهز">
+        <option value="">قالب جاهز…</option>
+        <option value="commercial">تجاري</option>
+        <option value="industrial">صناعي</option>
+        <option value="service">خدمي</option>
+      </select>
+      <button id="at-load-template" class="at-btn secondary" type="button">تحميل القالب</button>
       <button id="at-download-template" class="at-btn secondary" type="button">تنزيل نموذج Excel · دليل الحسابات</button>
       <button id="at-import-excel" class="at-btn secondary" type="button">استيراد Excel</button>
       <button id="at-backup-json" class="at-btn secondary" type="button">نسخة احتياطية JSON</button>
@@ -77,8 +88,11 @@
           <span class="at-command-separator" aria-hidden="true"></span>
           <button id="at-expand-all" type="button" class="at-tool-btn utility">فتح الكل</button>
           <button id="at-collapse-all" type="button" class="at-tool-btn utility">طيّ الكل</button>
+          <button id="at-undo" type="button" class="at-tool-btn utility" title="تراجع (Ctrl+Z)" disabled>↶ تراجع</button>
+          <button id="at-redo" type="button" class="at-tool-btn utility" title="إعادة (Ctrl+Y)" disabled>↷ إعادة</button>
           <button id="at-read-image" type="button" class="at-tool-btn sample">قراءة صورة</button>
         </div>
+        <div id="at-audit-summary" class="at-audit-summary" aria-live="polite" hidden></div>
         <div class="at-toolbar-actions">
           <span id="at-status" class="at-status" role="status" aria-live="polite">جاهز</span>
           <button id="at-delete" type="button" class="at-btn danger small" disabled>حذف الحساب</button>
@@ -262,10 +276,10 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
-<script src="assets/core.js?v=91"></script>
+<script src="assets/core.js?v=93"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/account-tree-model.js?v=4"></script>
-<script src="assets/account-tree.js?v=11"></script>
+<script src="assets/account-tree-model.js?v=5"></script>
+<script src="assets/account-tree.js?v=12"></script>
 <script>
 TG.init();
 var sharedTreeToken = new URLSearchParams(location.search).get('share');

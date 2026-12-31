@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="assets/tools.css?v=53">
-<link rel="stylesheet" href="assets/budget.css?v=12">
+<link rel="stylesheet" href="assets/tools.css?v=55">
+<link rel="stylesheet" href="assets/budget.css?v=13">
 </head>
 <body>
 <div id="chrome"></div>
@@ -35,8 +35,13 @@
   <div id="budget-message" class="budget-message" role="status" aria-live="polite" hidden></div>
   <div id="budget-access-note" class="budget-access-note" hidden></div>
   <section id="budget-approval-settings" class="budget-panel budget-approval-settings" hidden>
+    <details class="budget-approval-details">
+      <summary class="budget-approval-summary">
+        <span class="budget-kicker">إعدادات الاعتماد</span>
+        <strong>مسار اعتماد الميزانيات (حتى 5 مراحل متتابعة)</strong>
+      </summary>
     <div class="budget-panel-head">
-      <div><span class="budget-kicker">إعدادات الاعتماد</span><h2>مسار اعتماد الميزانيات</h2><p>حدد حتى خمس مراحل متتابعة. لا تنتقل الميزانية إلى المرحلة التالية إلا بعد اعتماد المرحلة الحالية، ويمكن إعادتها مع كتابة السبب.</p></div>
+      <div><p>حدد حتى خمس مراحل متتابعة. لا تنتقل الميزانية إلى المرحلة التالية إلا بعد اعتماد المرحلة الحالية، ويمكن إعادتها مع كتابة السبب.</p></div>
     </div>
     <div class="budget-approval-workflow-fields">
       <label>المرحلة الأولى<select id="budget-approver-select"><option value="">مالك النظام فقط</option></select></label>
@@ -47,6 +52,7 @@
       <button class="btn primary" id="save-budget-approver" type="button">حفظ مسار الاعتماد</button>
     </div>
     <p class="budget-hint" id="budget-approval-mode-note">يمكن اختيار مالك النظام أو مدير نظام نشط. تُحفظ المراحل الجديدة للميزانيات التي تُنشأ بعد هذا الإعداد، ولا تغيّر مسار ميزانية موجودة بالفعل.</p>
+    </details>
   </section>
 
   <section id="budget-dashboard" class="budget-dashboard" hidden>
@@ -268,6 +274,17 @@
         </div>
         <div class="budget-grid-legend"><span>الإجمالي</span><span>المخصصات حسب الفترة</span><span id="period-count-label">12 فترة</span></div>
         <p class="budget-hint">المصروف المشترك بين أكثر من إدارة: أضف له سطراً في كل إدارة وأدخل حصة تلك الإدارة فقط، حتى لا يتكرر إجمالي المصروف عند جمع الميزانية العامة. في وضع ملء الشاشة يمكنك العودة بالضغط على Esc.</p>
+        <div class="budget-quick-bar" role="toolbar" aria-label="أدوات التسريع والتوزيع">
+          <button class="btn" id="budget-spread-even" type="button">توزيع متساوٍ على الفترات</button>
+          <button class="btn" id="budget-fill-average" type="button">تعبئة من المتوسط الشهري</button>
+          <div class="budget-percent-group">
+            <input id="budget-bulk-percent" type="number" step="0.5" placeholder="نسبة %" aria-label="نسبة التعديل المئوية">
+            <button class="btn" id="budget-apply-percent" type="button">تطبيق النسبة %</button>
+          </div>
+          <button class="btn" id="budget-copy-previous" type="button">نسخ من موازنة سابقة</button>
+          <button class="btn" id="budget-import-tree-accounts" type="button">استيراد من شجرة الحسابات</button>
+          <button class="btn" id="budget-download-template-quick" type="button">تنزيل نموذج Excel للموازنة</button>
+        </div>
         <div id="budget-account-grid" class="budget-table-scroll">
           <div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>
         </div>
@@ -297,9 +314,10 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script>
-<script src="assets/core.js?v=91"></script>
-<script src="assets/budget.js?v=13"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=93"></script>
+<script src="assets/budget-helpers.js?v=1"></script>
+<script src="assets/budget.js?v=14"></script>
 <script>TG.init()</script>
 </body>
 </html>

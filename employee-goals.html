@@ -6,8 +6,8 @@
 <title>منظومة الأهداف والإنجازات | مركز الأدوات</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/tools.css?v=53">
-<link rel="stylesheet" href="assets/employee-goals.css?v=1">
+<link rel="stylesheet" href="assets/tools.css?v=55">
+<link rel="stylesheet" href="assets/employee-goals.css?v=2">
 </head>
 <body>
 <div id="chrome"></div>
@@ -25,13 +25,14 @@
   <section id="eg-gate" class="eg-panel" aria-live="polite">جارٍ التحقق من صلاحية الدخول...</section>
 
   <div id="eg-app" hidden>
-    <section class="eg-stats" id="eg-stats" aria-label="ملخص الأهداف"></section>
+    <section class="eg-stats" id="eg-stats" role="group" aria-label="ملخص الأهداف وتصفية سريعة"></section>
 
     <section class="eg-overview eg-panel">
       <div class="eg-overview-copy">
         <span class="eg-eyebrow">OVERALL PROGRESS</span>
         <h2>مؤشر الإنجاز المرجّح</h2>
         <p>يحسب المؤشر من نسب الإنجاز وأوزان الأهداف النشطة ضمن نطاق صلاحيتك.</p>
+        <p id="eg-weight-indicator" class="eg-weight-indicator" role="status" aria-live="polite"></p>
       </div>
       <div class="eg-ring" id="eg-ring" role="img" aria-label="نسبة الإنجاز الإجمالية">
         <div><strong id="eg-weighted">0%</strong><small>نسبة الإنجاز</small></div>
@@ -48,6 +49,20 @@
           <option value="department">الإدارة</option>
           <option value="personal">شخصي</option>
         </select>
+        <select id="eg-category-filter" aria-label="تصفية حسب التصنيف">
+          <option value="">كل التصنيفات</option>
+          <option value="strategic">استراتيجي</option>
+          <option value="operational">تشغيلي</option>
+          <option value="development">تطوير مهني</option>
+          <option value="quality">جودة وتحسين</option>
+          <option value="personal">شخصي</option>
+        </select>
+        <select id="eg-dept-filter" aria-label="تصفية حسب الإدارة">
+          <option value="">كل الإدارات</option>
+        </select>
+        <select id="eg-assignee-filter" aria-label="تصفية حسب الموظف المسؤول">
+          <option value="">كل الموظفين</option>
+        </select>
         <select id="eg-status" aria-label="تصفية حسب الحالة">
           <option value="">كل الحالات</option>
           <option value="planned">مخطط</option>
@@ -56,7 +71,9 @@
           <option value="returned">معاد للتحديث</option>
           <option value="approved">معتمد</option>
           <option value="overdue">متأخر</option>
+          <option value="due_soon">قريب الانتهاء (7 أيام)</option>
         </select>
+        <label class="eg-filter-check"><input type="checkbox" id="eg-hide-closed"><span>إخفاء المعتمدة/المؤرشفة</span></label>
       </div>
     </section>
 
@@ -118,7 +135,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
-<script src="assets/core.js?v=91"></script>
+<script src="assets/core.js?v=93"></script>
 <script>TG.init()</script>
-<script src="assets/employee-goals.js?v=1"></script>
+<script src="assets/employee-goals.js?v=2"></script>
 </body></html>
