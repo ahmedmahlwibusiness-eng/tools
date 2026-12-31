@@ -13,7 +13,7 @@ test('reconcile page loads only the Universal v15.3 workspace under the existing
   const html = read('reconcile.html');
   assert.ok(html.includes('data-tool="rec"'));
   assert.match(html, /assets\/tools-reconcile-hub\.js\?v=\d+/);
-  assert.match(html, /assets\/core\\.js\\?v=\\d+/);
+  assert.match(html, /assets\/core\.js\?v=\d+/);
   assert.ok(html.includes('assets/tools.js?v=18'));
   assert.ok(!html.includes('rc-page-intro'));
   assert.ok(!html.includes('assets/reconcile-modern.css'));
