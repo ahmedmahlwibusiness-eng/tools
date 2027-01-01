@@ -3524,16 +3524,11 @@ function renderMapping(){
     </div>
 
     <details open>
-      <summary>ربط الأعمدة بين الطرفين (${pairs.length} أزواج)</summary>
-      ${pairs.map((p, idx) => `
-        <div class="row" data-pidx="${idx}">
-          <select data-pk="role">${roles.map(([k, t]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          <select data-pk="a">${opts(0, p.a)}</select>
-          <span>⇄</span>
-          <select data-pk="b">${opts(1, p.b)}</select>
-          <button class="sm danger" data-pdel="${idx}">حذف</button>
-        </div>`).join('')}
-      <div class="row"><button class="sm" id="btnAddPair">+ إضافة زوج أعمدة</button></div>
+      <summary>الربط الناتج تلقائياً من اختيارات معاينة الملفات (${pairs.length} روابط)</summary>
+      <div class="meta">تحديد وظيفة العمود يتم مباشرة داخل معاينة كل طرف في الخطوة السابقة. يعرض هذا القسم نتيجة الربط فقط للمراجعة، ولا يحتاج إلى إدخال مستقل.</div>
+      <div style="overflow:auto"><table class="semantic-preview"><thead><tr><th>نوع الربط</th><th>عمود الطرف الأول</th><th>عمود الطرف الثاني</th></tr></thead><tbody>
+      ${pairs.map(p=>'<tr><td>'+esc(p.semanticLabel||p.role)+'</td><td>'+esc(F[0]?.names[p.a]??'—')+'</td><td>'+esc(F[1]?.names[p.b]??'—')+'</td></tr>').join('')||'<tr><td colspan="3">حدد الأعمدة من معاينة الملف في الأعلى.</td></tr>'}
+      </tbody></table></div>
     </details>
     <div id="mappingDiagnostics"></div>
 
@@ -3582,19 +3577,6 @@ function renderMapping(){
       </div>
     </details>`;
 
-  box.querySelectorAll('[data-pk]').forEach(sel => {
-    sel.onchange = () => {
-      const idx = +sel.parentElement.dataset.pidx;
-      const k = sel.dataset.pk;
-      pairs[idx][k] = k === 'role' ? sel.value : +sel.value;
-      markStale();
-      renderMappingDiagnostics();
-    };
-  });
-  box.querySelectorAll('[data-pdel]').forEach(btn => {
-    btn.onclick = () => { pairs.splice(+btn.dataset.pdel, 1); renderMapping(); markStale(); };
-  });
-  $('btnAddPair').onclick = () => { pairs.push({role: 'info', a: 0, b: 0}); renderMapping(); markStale(); };
   box.querySelectorAll('input,select,textarea').forEach(el => {
     el.addEventListener('change', () => { syncCfgFromDOM(); markStale(); });
   });
