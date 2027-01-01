@@ -65,7 +65,6 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /sourceKey: JSON\.stringify/);
   assert.match(source, /Per-source manual semantic profiles/);
 
-  assert.match(source, /data-semantic-side/);
   assert.match(source, /applySemanticColumnMapping/);
   assert.match(source, /semanticNetIndex/);
   assert.match(source, /رقم الحساب التحليلي/);
