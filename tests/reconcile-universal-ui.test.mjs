@@ -60,7 +60,14 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /inlineColumnMappingTouched/);
   assert.match(source, /الربط الناتج تلقائياً من اختيارات معاينة الملفات/);
   assert.doesNotMatch(source, /ربط الأعمدة بين الطرفين \(/);
-  assert.doesNotMatch(source, /sourceSemanticProfiles/);
+  assert.match(source, /sourceSemanticProfiles/);
+  assert.match(source, /data-source-file/);
+  assert.match(source, /data-source-sheet/);
+  assert.match(source, /data-inline-semantic/);
+  assert.match(source, /function mergeSideParts\\(inputParts\\)/);
+  assert.match(source, /sourceSemanticProfiles\\[part\\.sourceKey\\]/);
+  assert.match(source, /encodeURIComponent\\(source\\.sourceKey\\)/);
+  assert.match(source, /decodeURIComponent\\(encodedSourceKey\\)/);
   assert.match(source, /const displayFields=useSelected\?semanticExtras:F\[sideIdx\]\.names\.map/);
   assert.match(source, /...displayFields\.map\(x=>x\.label\)/);
   assert.match(source, /displayFields\.map\(x=>showVal\(d\.r\[x\.index\]/);
