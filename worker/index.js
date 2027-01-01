@@ -3816,7 +3816,7 @@ export default {
             body = await request.json().catch(() => ({}));
           }
           const email = String(identity.email || "").trim().toLowerCase();
-          const isOwner = Boolean(identity.owner || (email && isAdminEmail(email, access, env)));
+          const isOwner = Boolean(identity.owner || isAdmin(email, env, identity));
           const actor = {
             key: String(identity.internal ? (identity.username || identity.uid || email) : (email || identity.uid || "")).toLowerCase(),
             email,
