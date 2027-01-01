@@ -51,8 +51,8 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /renderUnifiedSemanticPreview/);
   assert.match(source, /معاينة الكشف الدلالي الموحد للطرف/);
   assert.match(source, /تعريف أعمدة هذه الورقة يدوياً/);
-  assert.match(source, /الملف:<\\/b>/);
-  assert.match(source, /الورقة:<\\/b>/);
+  assert.ok(source.includes('الملف:</b>'));
+  assert.ok(source.includes('الورقة:</b>'));
   assert.match(source, /أسماء الأعمدة المكتشفة/);
   assert.match(source, /الربط النهائي للكشف الموحد مع محرك المطابقة/);
   assert.match(source, /هذا ليس تعريفاً جديداً لكل ملف/);
