@@ -3147,7 +3147,7 @@ function renderInlineColumnPreview(side){
   const displayName=assigned?assigned[1]:name;
   const sourceName=assigned&&normKey(name)!==normKey(displayName)?'<small class="inline-source-name">اسم Excel الأصلي: '+esc(source.names[i])+'</small>':'';
   const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
-  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+source.sourceKey+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select></div></th>';
+  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+encodeURIComponent(source.sourceKey)+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select></div></th>';
  }).join('');
  const rows=source.data.slice(0,8).map(d=>'<tr><td class="preview-meta">'+esc(source.label)+'<br><small>'+esc(source.sheetName||'')+' · صف '+esc(d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
  const count=INLINE_SEMANTIC_FIELDS.filter(([key])=>mapping[key]!==''&&mapping[key]!=null).length;
@@ -3221,8 +3221,8 @@ function renderPreFlight(){
 
   document.querySelectorAll('[data-inline-semantic]').forEach(el=>{
     el.onchange=()=>{
-      const [side,sourceKey,index]=el.dataset.inlineSemantic.split(':');
-      applyInlineColumnRole(Number(side),sourceKey,Number(index),el.value);
+      const [side,encodedSourceKey,index]=el.dataset.inlineSemantic.split(':');
+      applyInlineColumnRole(Number(side),decodeURIComponent(encodedSourceKey),Number(index),el.value);
     };
   });
   document.querySelectorAll('[data-source-file]').forEach(el=>{
