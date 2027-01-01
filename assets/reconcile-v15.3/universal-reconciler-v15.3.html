@@ -4233,9 +4233,11 @@ async function exportExcelReport(){
   });
   wsMast.getRow(1).height = 38;
   wsMast.getRow(2).height = 32;
-  for(let col=excelSummaryBaseCols+1;col<=excelSummaryLastCol;col++){
-    const cell=wsMast.getCell(2,col);
-    styleCell(cell,{center:true,bold:true,color:'FFFFFFFF',fill:col<excelSummaryBaseCols+1+excelSemanticCols0.length?'FFFCE4D6':'FFE2EFDA',wrap:true});
+  for(let col=excelCols.sem0Start;col<excelCols.sem0Start+excelSemanticCols0.length;col++){
+    styleCell(wsMast.getCell(2,col),{center:true,bold:true,color:'FFFFFFFF',fill:'FFFCE4D6',wrap:true});
+  }
+  for(let col=excelCols.sem1Start;col<excelCols.sem1Start+excelSemanticCols1.length;col++){
+    styleCell(wsMast.getCell(2,col),{center:true,bold:true,color:'FFFFFFFF',fill:'FFE2EFDA',wrap:true});
   }
   appendFormalFooter(wsMast, 'A', excelColLetter(excelSummaryLastCol), wsMast.rowCount + 2);
 
@@ -4255,12 +4257,12 @@ async function exportExcelReport(){
   excRows.forEach((ex, idx) => {
     const r = 4 + idx, kr = ex.rNum, row = wsDiff.getRow(r);
     row.values = [
-      {formula:`الخلاصة!N${kr}`}, {formula:`الخلاصة!A${kr}`}, {formula:`الخلاصة!B${kr}`},
-      {formula:`IF(الخلاصة!C${kr}<>"",الخلاصة!C${kr},الخلاصة!G${kr})`},
-      {formula:`IF(الخلاصة!D${kr}<>"",الخلاصة!D${kr},الخلاصة!H${kr})`},
-      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!E${kr})-N(الخلاصة!F${kr})`},
-      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!I${kr})-N(الخلاصة!J${kr})`},
-      {formula:`الخلاصة!M${kr}`}, {formula:`الخلاصة!P${kr}`}
+      {formula:`الخلاصة!${excelColLetter(excelCols.status)}${kr}`}, {formula:`الخلاصة!A${kr}`}, {formula:`الخلاصة!B${kr}`},
+      {formula:`IF(الخلاصة!${excelColLetter(excelCols.src0)}${kr}<>"",الخلاصة!${excelColLetter(excelCols.src0)}${kr},الخلاصة!${excelColLetter(excelCols.src1)}${kr})`},
+      {formula:`IF(الخلاصة!${excelColLetter(excelCols.name0)}${kr}<>"",الخلاصة!${excelColLetter(excelCols.name0)}${kr},الخلاصة!${excelColLetter(excelCols.name1)}${kr})`},
+      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!${excelColLetter(excelCols.debit0)}${kr})-N(الخلاصة!${excelColLetter(excelCols.credit0)}${kr})`},
+      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!${excelColLetter(excelCols.debit1)}${kr})-N(الخلاصة!${excelColLetter(excelCols.credit1)}${kr})`},
+      {formula:`الخلاصة!${excelColLetter(excelCols.diffNet)}${kr}`}, {formula:`الخلاصة!${excelColLetter(excelCols.note)}${kr}`}
     ];
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {center:[1,2,3].includes(ci), fmt:[6,7,8].includes(ci)?NUM_FMT:undefined, fill:ci===1?ST_BG[ex.st]:(idx%2?'FFF7F9FC':undefined)}));
   });
@@ -4367,10 +4369,10 @@ async function exportExcelReport(){
     const r = 4 + idx, row = wsSum.getRow(r);
     row.values = [
       p,
-      {formula:`SUMIFS(الخلاصة!$E$3:$E$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$F$3:$F$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$I$3:$I$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$J$3:$J$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit0)}$3:$${excelColLetter(excelCols.debit0)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit0)}$3:$${excelColLetter(excelCols.credit0)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit1)}$3:$${excelColLetter(excelCols.debit1)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit1)}$3:$${excelColLetter(excelCols.credit1)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
       {formula:`B${r}-D${r}`}, {formula:`C${r}-E${r}`}, {formula:`B${r}-C${r}`}, {formula:`D${r}-E${r}`}, {formula:`H${r}-I${r}`}
     ];
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {center:ci===1, bold:ci===1||ci===10, fmt:ci>=2?NUM_FMT:undefined, fill:idx%2?'FFF7F9FC':undefined}));
@@ -4385,7 +4387,7 @@ async function exportExcelReport(){
     const r = mStart + 1 + idx, row = wsSum.getRow(r), vals = [cat];
     stKeys.forEach((_, si) => {
       const colL = wsSum.getColumn(si + 2).letter;
-      vals.push({formula:`COUNTIFS(الخلاصة!$A$3:$A$${LAST_ROW},$A${r},الخلاصة!$N$3:$N$${LAST_ROW},${colL}$${mStart})`});
+      vals.push({formula:`COUNTIFS(الخلاصة!$A$3:$A$${LAST_ROW},$A${r},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},${colL}$${mStart})`});
     });
     vals.push({formula:`SUM(B${r}:I${r})`});
     vals.push({formula:`IFERROR((B${r}+C${r}+D${r}+E${r})/J${r},0)`});
@@ -4411,7 +4413,7 @@ async function exportExcelReport(){
   wsDash.getRow(4).height = 24;
 
   const baseCrit = `الخلاصة!$A$3:$A$${LAST_ROW},IF($C$5="الكل","<>§",$C$5),الخلاصة!$B$3:$B$${LAST_ROW},IF($E$5="الكل","<>§",$E$5)`;
-  const fullCrit = `${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},IF($G$5="الكل","<>§",$G$5)`;
+  const fullCrit = `${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},IF($G$5="الكل","<>§",$G$5)`;
 
   wsDash.getCell('B5').value = 'الفئة:'; styleCell(wsDash.getCell('B5'), {bold:true, center:true});
   wsDash.getCell('C5').value = 'الكل'; styleCell(wsDash.getCell('C5'), {bold:true, center:true, fill:'FFDCE5F5', color:'FF143577'});
@@ -4426,7 +4428,7 @@ async function exportExcelReport(){
   wsDash.getCell('G5').dataValidation = {type:'list', allowBlank:false, formulae:[`'قوائم_المساعد'!$C$1:$C$${stKeys.length + 1}`]};
 
   wsDash.getCell('H5').value = {formula:`COUNTIFS(${fullCrit})`}; styleCell(wsDash.getCell('H5'), {bold:true, center:true, fill:'FFE2EFDA', color:'FF1E5631', fmt:'#,##0'});
-  wsDash.getCell('I5').value = {formula:`SUMIFS(الخلاصة!$M$3:$M$${LAST_ROW},${fullCrit})`}; styleCell(wsDash.getCell('I5'), {bold:true, fill:'FFFFF2CC', color:'FF7F6000', fmt:NUM_FMT});
+  wsDash.getCell('I5').value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.diffNet)}$3:$${excelColLetter(excelCols.diffNet)}$${LAST_ROW},${fullCrit})`}; styleCell(wsDash.getCell('I5'), {bold:true, fill:'FFFFF2CC', color:'FF7F6000', fmt:NUM_FMT});
   wsDash.getRow(5).height = 26;
   wsDash.getRow(6).height = 10;
 
@@ -4437,12 +4439,12 @@ async function exportExcelReport(){
   const rowCoverageExport = ((totalRowsAExport ? hitRowsAExport / totalRowsAExport : 0) + (totalRowsBExport ? hitRowsBExport / totalRowsBExport : 0)) / ((totalRowsAExport && totalRowsBExport) ? 2 : 1);
   const kpiCards = [
     ['B', 'إجمالي المجموعات', `COUNTIFS(${baseCrit})`, 'FF363B44', 'FFE9EAEC', '#,##0'],
-    ['C', 'مطابق تماماً', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق تماماً")`, 'FF217A4B', 'FFE2EFDA', '#,##0'],
-    ['D', 'باختلاف / إجمالاً', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق باختلاف الاسم")+COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق إجمالاً")`, 'FF1D4799', 'FFE8EEF9', '#,##0'],
-    ['E', 'إعادة تصنيف', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق (إعادة تصنيف)")`, 'FF0F5C52', 'FFD9F2EE', '#,##0'],
-    ['F', 'فروق رصيد', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"فرق في الرصيد")`, 'FF7F6000', 'FFFFF2CC', '#,##0'],
-    ['G', 'أول / ثاني فقط', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"في الطرف الأول فقط")+COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"في الطرف الثاني فقط")`, 'FFA61C24', 'FFFDE5E6', '#,##0'],
-    ['H', 'رصيد صفري', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"رصيد صفري لم يرحل")`, 'FF5B6470', 'FFEEF0F2', '#,##0'],
+    ['C', 'مطابق تماماً', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق تماماً")`, 'FF217A4B', 'FFE2EFDA', '#,##0'],
+    ['D', 'باختلاف / إجمالاً', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق باختلاف الاسم")+COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق إجمالاً")`, 'FF1D4799', 'FFE8EEF9', '#,##0'],
+    ['E', 'إعادة تصنيف', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق (إعادة تصنيف)")`, 'FF0F5C52', 'FFD9F2EE', '#,##0'],
+    ['F', 'فروق رصيد', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"فرق في الرصيد")`, 'FF7F6000', 'FFFFF2CC', '#,##0'],
+    ['G', 'أول / ثاني فقط', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"في الطرف الأول فقط")+COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"في الطرف الثاني فقط")`, 'FFA61C24', 'FFFDE5E6', '#,##0'],
+    ['H', 'رصيد صفري', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"رصيد صفري لم يرحل")`, 'FF5B6470', 'FFEEF0F2', '#,##0'],
     ['I', 'نسبة مجموعات المطابقة', `IFERROR((C8+D8+E8)/B8,0)`, 'FF143577', 'FFDCE5F5', '0.0%'],
     ['J', 'تغطية السجلات', rowCoverageExport, 'FF0F5C52', 'FFD9F2EE', '0.0%']
   ];
@@ -4460,7 +4462,7 @@ async function exportExcelReport(){
   stKeys.forEach((k, idx) => {
     const r = 12 + idx;
     wsDash.getCell(r, 2).value = STATUS_META[k].label; styleCell(wsDash.getCell(r, 2), {fill: ST_BG[k]});
-    wsDash.getCell(r, 3).value = {formula: `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},B${r})`}; styleCell(wsDash.getCell(r, 3), {center:true, fmt:'#,##0'});
+    wsDash.getCell(r, 3).value = {formula: `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},B${r})`}; styleCell(wsDash.getCell(r, 3), {center:true, fmt:'#,##0'});
     wsDash.getCell(r, 4).value = {formula: `IFERROR(C${r}/$C$20,0)`}; styleCell(wsDash.getCell(r, 4), {center:true, fmt:'0.0%'});
   });
   wsDash.getCell(20, 2).value = 'الإجمالي'; styleCell(wsDash.getCell(20, 2), {tot:true, bold:true, center:true, fill:'FFD9E1F2'});
@@ -4474,8 +4476,8 @@ async function exportExcelReport(){
     const r = 12 + idx;
     const cc = `الخلاصة!$A$3:$A$${LAST_ROW},IF($C$5="الكل","<>§",$C$5),الخلاصة!$B$3:$B$${LAST_ROW},F${r}`;
     wsDash.getCell(r, 6).value = p; styleCell(wsDash.getCell(r, 6), {center:true, bold:true});
-    wsDash.getCell(r, 7).value = {formula:`SUMIFS(الخلاصة!$E$3:$E$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$F$3:$F$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 7), {fmt:NUM_FMT});
-    wsDash.getCell(r, 8).value = {formula:`SUMIFS(الخلاصة!$I$3:$I$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$J$3:$J$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 8), {fmt:NUM_FMT});
+    wsDash.getCell(r, 7).value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit0)}$3:$${excelColLetter(excelCols.debit0)}$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit0)}$3:$${excelColLetter(excelCols.credit0)}$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 7), {fmt:NUM_FMT});
+    wsDash.getCell(r, 8).value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit1)}$3:$${excelColLetter(excelCols.debit1)}$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit1)}$3:$${excelColLetter(excelCols.credit1)}$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 8), {fmt:NUM_FMT});
     wsDash.getCell(r, 9).value = {formula:`ROUND(G${r}-H${r},2)`}; styleCell(wsDash.getCell(r, 9), {bold:true, fmt:NUM_FMT});
   });
 
