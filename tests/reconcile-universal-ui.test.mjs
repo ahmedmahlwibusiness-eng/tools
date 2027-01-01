@@ -49,7 +49,7 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /semanticNetIndex/);
   assert.match(source, /رقم الحساب التحليلي/);
   assert.match(source, /semantic-preview-wrap/);
-  assert.match(source, /معاينة فعلية من الملف/);
+  assert.match(source, /معاينة المصدر كما هو/);
   assert.match(source, /syncSemanticPreview/);
   assert.match(source, /autoLinkSemanticCounterpart/);
   assert.match(source, /getSemanticDisplayColumns/);
