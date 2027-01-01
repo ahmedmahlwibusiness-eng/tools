@@ -2987,7 +2987,8 @@ function triggerManualStart(){
       console.error('Reconciliation/render error:', err);
       const out = $('out');
       out.classList.remove('hidden');
-      out.innerHTML = `<div class="preview-box" style="border-color:#c0392b"><strong>تعذر إظهار نتيجة المطابقة</strong><div>${esc(err?.message || err)}</div><div>لم تُحذف الملفات. راجع ربط الأعمدة، ثم أعد التشغيل. أرسل هذه الرسالة للدعم إن تكررت.</div></div>`;
+      const detail = err?.stack ? String(err.stack).split('\\n').slice(0,5).join('\\n') : '';
+      out.innerHTML = `<div class="preview-box" style="border-color:#c0392b"><strong>تعذر إظهار نتيجة المطابقة</strong><div>${esc(err?.message || err)}</div><details style="margin-top:8px"><summary>تفاصيل فنية للتشخيص</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px">${esc(detail)}</pre></details><div>لم تُحذف الملفات. احتفظ بها وأرسل التفاصيل الفنية للدعم عند الحاجة.</div></div>`;
     }finally{
       updateStartButtons();
       if($('btnRunMatch')){ $('btnRunMatch').disabled = false; $('btnRunMatch').textContent = '▶ بدء / تحديث المطابقة الآن'; }
