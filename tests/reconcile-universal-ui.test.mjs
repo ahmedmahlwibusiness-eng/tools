@@ -43,6 +43,11 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /tg-universal-reconciler-height/);
   assert.match(source, /protectWorkbookFormulas/);
   assert.match(source, /rowSourceDisplay/);
+  assert.match(source, /SEMANTIC_COLUMN_DEFS/);
+  assert.match(source, /data-semantic-side/);
+  assert.match(source, /applySemanticColumnMapping/);
+  assert.match(source, /semanticNetIndex/);
+  assert.match(source, /رقم الحساب التحليلي/);
   assert.match(source, /appendFormalFooter/);
   assert.doesNotMatch(source, /max-height:\s*66vh/, 'avoid vh height feedback inside auto-sized iframe');
   assert.doesNotMatch(source, /heightObserver\.observe\(document\.body\)/, 'observe main instead of body/documentElement');
