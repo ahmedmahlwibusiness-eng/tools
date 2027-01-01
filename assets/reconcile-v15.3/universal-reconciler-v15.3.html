@@ -3355,6 +3355,10 @@ function renderMapping(){
 
   const opts = (s, curIdx) => F[s].cols.map(c =>
     `<option value="${c.i}" ${c.i === curIdx ? 'selected' : ''}>${esc(c.name)} [${c.type}${c.type === 'id' && c.avgLen ? ', طول:' + Math.round(c.avgLen) : ''}]</option>`).join('');
+  if(!semanticColumnMap[0]) semanticColumnMap[0] = guessSemanticColumnMap(0);
+  if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
+  const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
+  const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div></section>';
   const roles = [
     ['partition', 'عزل إلزامي (عملة / فرع / وحدة)'],
     ['key', 'مفتاح / مرجع (يدعم المركب)'],
@@ -3383,6 +3387,13 @@ function renderMapping(){
       <button class="start-btn" id="btnRunMatch" style="padding:7px 18px;font-size:.94rem">▶ بدء / تحديث المطابقة الآن</button>
     </div>
 
+    <details open>
+      <summary>تعريف أنواع الأعمدة بعد رفع الملفات (يستخدمه المحرك مباشرة)</summary>
+      <p class="meta">حدد وظيفة كل عمود في كل طرف. سيستخدم المحرك هذه التعريفات لفهم الحساب الرئيسي والتحليلي، والمدين والدائن، والعملة والفرع، دون تجهيز ملفات خارجية.</p>
+      ${semanticPanel(0)}
+      ${semanticPanel(1)}
+      <button class="sm primary" id="btnApplySemantic">تطبيق تعريف الأعمدة على المحرك</button>
+    </details>
     <details open>
       <summary>ربط الأعمدة بين الطرفين (${pairs.length} أزواج)</summary>
       ${pairs.map((p, idx) => `
@@ -3442,6 +3453,10 @@ function renderMapping(){
       </div>
     </details>`;
 
+  box.querySelectorAll('[data-semantic-side]').forEach(sel => {
+    sel.onchange = () => { semanticColumnMap[Number(sel.dataset.semanticSide)][sel.dataset.semanticKey] = sel.value; };
+  });
+  $('btnApplySemantic').onclick = applySemanticColumnMapping;
   box.querySelectorAll('[data-pk]').forEach(sel => {
     sel.onchange = () => {
       const idx = +sel.parentElement.dataset.pidx;
