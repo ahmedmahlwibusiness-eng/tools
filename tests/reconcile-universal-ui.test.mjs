@@ -48,6 +48,9 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /renderInlineColumnPreview/);
   assert.match(source, /data-inline-semantic/);
   assert.match(source, /applyInlineColumnRole/);
+  assert.match(source, /الرصيد \/ المبلغ/);
+  assert.match(source, /reference:pick/);
+  assert.match(source, /inlineColumnMappingTouched/);
   assert.match(source, /الربط الناتج تلقائياً من اختيارات معاينة الملفات/);
   assert.doesNotMatch(source, /ربط الأعمدة بين الطرفين \(/);
   assert.doesNotMatch(source, /sourceSemanticProfiles/);
