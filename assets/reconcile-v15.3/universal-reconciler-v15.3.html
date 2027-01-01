@@ -731,6 +731,17 @@ button[aria-pressed=true]{
 .stmt-card table td:last-child{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
 
 
+/* Manual semantic mapping is isolated from the reconciliation engine */
+.source-semantic-card{margin:10px 0;padding:12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--card)}
+.source-semantic-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.source-semantic-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-top:10px}
+.source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
+.source-semantic-field select{width:100%;min-width:0}
+.source-semantic-preview{overflow:auto;max-height:220px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.source-semantic-preview table{border-collapse:collapse;width:100%;font-size:.78rem;white-space:nowrap}
+.source-semantic-preview th,.source-semantic-preview td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
+.source-semantic-preview th{position:sticky;top:0;background:var(--card-elev)}
+
 /* Live source-sheet preview used while assigning semantic columns */
 .semantic-preview-wrap{overflow:auto;max-height:360px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);margin-top:10px}
 .semantic-preview{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.78rem}
@@ -3066,6 +3077,60 @@ function getSourceScopeStats(side){
   };
 }
 
+// Per-source manual semantic profiles. This layer is preview-only and never mutates F, pairs, or engine classifiers.
+const SOURCE_SEMANTIC_FIELDS = [
+ ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],
+ ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],
+ ['currency','العملة'],['debit','مدين'],['credit','دائن'],['net','الرصيد / صافي'],
+ ['date','التاريخ'],['reference','المرجع'],['branch','الفرع'],['costCenter','مركز التكلفة'],
+ ['project','المشروع'],['description','الوصف / البيان']
+];
+let sourceSemanticProfiles = (() => {
+ try { return JSON.parse(readStoredPreference('mutabaqa_v15_source_semantic_profiles','{}') || '{}'); }
+ catch (_) { return {}; }
+})();
+function sourceSemanticProfile(part){
+ const saved=sourceSemanticProfiles[part.sourceKey]||{},valid={};
+ SOURCE_SEMANTIC_FIELDS.forEach(([key])=>{
+  const v=saved[key];
+  valid[key]=v!==''&&v!=null&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<part.names.length?String(v):'';
+ });
+ return valid;
+}
+function saveSourceSemanticProfiles(){
+ writeStoredPreference('mutabaqa_v15_source_semantic_profiles',JSON.stringify(sourceSemanticProfiles));
+}
+function renderSourceSemanticEditor(part,side,idx){
+ const profile=sourceSemanticProfile(part);
+ const fields=SOURCE_SEMANTIC_FIELDS.map(([key,label])=>{
+  const opts='<option value="">— غير محدد —</option>'+part.names.map((name,i)=>'<option value="'+i+'" '+(profile[key]===String(i)?'selected':'')+'>'+esc(name)+'</option>').join('');
+  return '<label class="source-semantic-field">'+esc(label)+'<select data-source-semantic="'+side+':'+idx+':'+key+'">'+opts+'</select></label>';
+ }).join('');
+ const chosen=SOURCE_SEMANTIC_FIELDS.filter(([key])=>profile[key]!=='');
+ const sample=part.data.slice(0,5);
+ const preview=chosen.length?'<div class="source-semantic-preview"><table><thead><tr><th>صف المصدر</th>'+chosen.map(([key,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+sample.map(d=>'<tr><td>'+esc(d.n)+'</td>'+chosen.map(([key])=>'<td>'+esc(d.r[Number(profile[key])]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="preview-box">حدد الأعمدة لعرض معاينة الكشف الدلالي لهذه الورقة.</div>';
+ return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>تعريف أعمدة هذه الورقة يدوياً</strong><span class="pill info">'+chosen.length+' / '+SOURCE_SEMANTIC_FIELDS.length+' حقول محددة</span></div><div class="meta">التعريف مستقل عن بقية الملفات والأوراق. الحقول غير المستخدمة اتركها دون تحديد.</div><div class="source-semantic-fields">'+fields+'</div>'+preview+'</section>';
+}
+function updateSourceSemanticField(side,idx,key,value){
+ const part=P[side]?.[idx];if(!part)return;
+ if(!sourceSemanticProfiles[part.sourceKey])sourceSemanticProfiles[part.sourceKey]={};
+ sourceSemanticProfiles[part.sourceKey][key]=value===''?'':String(Number(value));
+ saveSourceSemanticProfiles();
+ renderPreFlight();
+}
+function buildUnifiedSemanticPreview(side){
+ const rows=[];
+ P[side].forEach(part=>{
+  if(part.off)return;
+  const map=sourceSemanticProfile(part);
+  part.data.forEach(d=>{
+   const row={source:part.fileName,sheet:part.sheetName,line:d.n};
+   SOURCE_SEMANTIC_FIELDS.forEach(([key])=>{row[key]=map[key]===''?'':(d.r[Number(map[key])]??'');});
+   rows.push(row);
+  });
+ });
+ return rows;
+}
 function renderPreFlight(){
   [0, 1].forEach(side => {
     const box = $('i' + side);
@@ -3092,6 +3157,8 @@ function renderPreFlight(){
         ${p.scopeReason ? `<div class="meta" style="width:100%;color:var(--muted)">${esc(p.scopeReason)}</div>` : ''}
         <label class="meta">صف العناوين: <input type="number" min="1" max="50" value="${p.headerRow}" data-sh-hdr="${side}:${idx}"></label>
       </div>`).join('');
+    const semanticEditors = P[side].map((p,idx)=>renderSourceSemanticEditor(p,side,idx)).join('');
+
 
     // Live preview of detected Master vs Analytical & Semantic Categories before starting!
     let prevHtml = '';
@@ -3113,9 +3180,15 @@ function renderPreFlight(){
     }
     const guessHtml = F[side]?.guessed?.length
       ? `<div class="sheet-item"><span class="pill warn">دمج أعمدة بالتخمين:</span> ${F[side].guessed.map(esc).join(' • ')}</div>` : '';
-    box.innerHTML = scopeSummary + html + guessHtml + prevHtml;
+    box.innerHTML = scopeSummary + html + semanticEditors + guessHtml + prevHtml;
   });
 
+  document.querySelectorAll('[data-source-semantic]').forEach(el=>{
+    el.onchange=()=>{
+      const [side,idx,key]=el.dataset.sourceSemantic.split(':');
+      updateSourceSemanticField(Number(side),Number(idx),key,el.value);
+    };
+  });
   document.querySelectorAll('[data-sh-toggle]').forEach(el => {
     el.onchange = () => {
       const [s, j] = el.dataset.shToggle.split(':').map(Number);
@@ -4449,6 +4522,7 @@ async function handleFiles(side, fileList){
         const baseAutoExcluded = multi && (SUMMARY_SHEET_RE.test(sh.sheet) || analysed.data.length === 0);
         parts.push({
           side, fileName: file.name, sheetName: sh.sheet,
+          sourceKey: JSON.stringify([side,file.name,sh.sheet,parts.filter(x=>x.fileName===file.name&&x.sheetName===sh.sheet).length]),
           label: sh.sheet ? `${file.name} › ${sh.sheet}` : file.name,
           rawObj: sh, off: baseAutoExcluded, baseAutoExcluded, autoExcluded: baseAutoExcluded,
           scopeDecision: 'auto', scopeReason: '', ...analysed
