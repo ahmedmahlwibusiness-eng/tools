@@ -739,6 +739,8 @@ button[aria-pressed=true]{
 .source-semantic-field select{width:100%;min-width:0}
 .source-semantic-note{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-subtle)}
 .inline-source-name{display:block;margin-top:2px;color:var(--muted);font-size:.72rem;font-weight:400}
+.inline-source-name{display:block;margin-top:2px;color:var(--muted);font-size:.72rem;font-weight:400}
+.source-semantic-pickers{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.source-semantic-pickers label{display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600}.source-semantic-pickers select{min-width:190px;max-width:100%}
 .inline-map-head{display:grid;gap:8px;min-width:220px;white-space:normal}.inline-map-head select{width:100%;min-width:200px;max-width:320px;font-size:.88rem;min-height:38px}
 .inline-column-mapper{width:100%;margin:14px 0;padding:16px}
 .inline-column-mapper .source-semantic-preview{max-height:520px;width:100%}
@@ -1477,7 +1479,23 @@ const SYN_LIST = [
 ];
 const synTag = n => { const idx = SYN_LIST.findIndex(r => r.test(n)); return idx < 0 ? normKey(n) : '#' + idx; };
 
-function mergeSideParts(parts){
+function mergeSideParts(inputParts){
+  const parts = inputParts.map(part => {
+    const profile = sourceSemanticProfiles[part.sourceKey] || {};
+    const used = new Set();
+    const roleByIndex = new Map();
+    Object.entries(profile).forEach(([role, rawIndex]) => {
+      const idx = Number(rawIndex);
+      if(Number.isInteger(idx) && idx >= 0 && idx < part.names.length && !used.has(idx)){
+        used.add(idx); roleByIndex.set(idx, role);
+      }
+    });
+    if(!roleByIndex.size) return part;
+    const canonical = Object.fromEntries(INLINE_SEMANTIC_FIELDS.map(([key,label])=>[key,label]));
+    const names = part.names.map((name,i)=>roleByIndex.has(i)?canonical[roleByIndex.get(i)]:name);
+    const cols = part.cols.map(c=>({...c,name:names[c.i],originalName:c.name}));
+    return {...part,names,cols,data:part.data.map(d=>({...d,r:d.r.slice()}))};
+  });
   const names = [...parts[0].names];
   const types = parts[0].cols.map(c => c.type);
   const data = [], guessed = [];
@@ -1738,6 +1756,9 @@ let F = [null, null];
 let pairs = [];
 let semanticColumnMap = [null, null];
 let inlineColumnMappingTouched = [false, false];
+let sourceSemanticProfiles = Object.create(null);
+let selectedSourceKey = [null, null];
+let selectedFileName = [null, null];
 let results = [];
 let controlAudit = [];      // مطابقة_الرقابية audit log (both sides)
 let keySafetyWarnings = []; // Disabled key warnings per category
@@ -3110,48 +3131,40 @@ const INLINE_SEMANTIC_FIELDS = [
  ['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
 ];
 function renderInlineColumnPreview(side){
- const source=F[side];
- if(!source||!Array.isArray(source.names)||!Array.isArray(source.data))return '';
- if(!semanticColumnMap[side])semanticColumnMap[side]=guessSemanticColumnMap(side);
- const mapping=semanticColumnMap[side]||{};
- const otherSide=1-side;
- if(F[otherSide]&&!semanticColumnMap[otherSide])semanticColumnMap[otherSide]=guessSemanticColumnMap(otherSide);
- const otherMap=semanticColumnMap[otherSide]||{};
- const data=source.data.slice(0,8);
+ const active=P[side].filter(p=>!p.off);
+ if(!active.length)return '<div class="source-semantic-card">لا توجد ملفات/شيتات محددة للربط.</div>';
+ const files=[...new Set(active.map(p=>p.fileName))];
+ if(!selectedFileName[side]||!files.includes(selectedFileName[side]))selectedFileName[side]=files[0];
+ const fileParts=active.filter(p=>p.fileName===selectedFileName[side]);
+ if(!fileParts.some(p=>p.sourceKey===selectedSourceKey[side]))selectedSourceKey[side]=fileParts[0]?.sourceKey||null;
+ const source=fileParts.find(p=>p.sourceKey===selectedSourceKey[side])||fileParts[0];
+ if(source)selectedSourceKey[side]=source.sourceKey;
+ const mapping=sourceSemanticProfiles[source.sourceKey]||(sourceSemanticProfiles[source.sourceKey]={});
+ const fileOptions=files.map(name=>'<option value="'+esc(name)+'" '+(name===selectedFileName[side]?'selected':'')+'>'+esc(name)+'</option>').join('');
+ const sheetOptions=fileParts.map(p=>'<option value="'+esc(p.sourceKey)+'" '+(p.sourceKey===source.sourceKey?'selected':'')+'>'+esc(p.sheetName||p.fileName)+'</option>').join('');
  const columns=source.names.map((name,i)=>{
   const assigned=INLINE_SEMANTIC_FIELDS.find(([key])=>String(mapping[key]??'')===String(i));
-  const counterpart=assigned?Number(otherMap[assigned[0]]):-1;
-  const counterpartName=Number.isInteger(counterpart)&&counterpart>=0&&F[otherSide]?.names?.[counterpart]
-   ? '↔ '+esc(F[otherSide].names[counterpart]) : '↔ لم يُحدد العمود المقابل بعد';
-  const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
   const displayName=assigned?assigned[1]:name;
-  const sourceName=assigned&&normKey(name)!==normKey(displayName)?'<small class="inline-source-name">اسم Excel الأصلي: '+esc(name)+'</small>':'';
-  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select>'+(assigned?'<small class="inline-counterpart">'+counterpartName+'</small>':'')+'</div></th>';
+  const sourceName=assigned&&normKey(name)!==normKey(displayName)?'<small class="inline-source-name">اسم Excel الأصلي: '+esc(source.names[i])+'</small>':'';
+  const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
+  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+source.sourceKey+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select></div></th>';
  }).join('');
- const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>'+esc(d.sheet||'')+' · صف '+esc(d.line??d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
+ const rows=source.data.slice(0,8).map(d=>'<tr><td class="preview-meta">'+esc(source.label)+'<br><small>'+esc(source.sheetName||'')+' · صف '+esc(d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
  const count=INLINE_SEMANTIC_FIELDS.filter(([key])=>mapping[key]!==''&&mapping[key]!=null).length;
- return '<section class="source-semantic-card inline-column-mapper"><div class="source-semantic-head"><strong>معاينة الملف وتحديد الأعمدة والربط المباشر — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><span class="pill info">'+count+' حقول مربوطة</span></div><div class="meta">هذه معاينة للكشف الموحّد من جميع الشيتات المحددة بعلامة الصح فقط. اختر وظيفة كل عمود من القائمة الموجودة أسفل عنوانه؛ وسيُنشأ الربط مع الطرف الآخر تلقائياً عند تحديد العمود المقابل.</div><div class="source-semantic-preview"><table class="semantic-preview"><thead><tr><th class="preview-meta">مصدر السجل / الشيت / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات فقط. تبقى بقية السجلات ضمن المطابقة، ولا يتم تعديل بيانات المصدر.</div></section>';
+ return '<section class="source-semantic-card inline-column-mapper"><div class="source-semantic-head"><strong>تعريف أعمدة كل ملف/شيت — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><span class="pill info">'+count+' حقول مربوطة لهذا المصدر</span></div><div class="source-semantic-pickers"><label>الملف <select data-source-file="'+side+'">'+fileOptions+'</select></label><label>الشيت <select data-source-sheet="'+side+'">'+sheetOptions+'</select></label></div><div class="meta">يُحفظ الربط بصورة مستقلة لهذا الشيت، وتُوحّد أسماء الحقول عند تجهيز الكشف الموحد للمطابقة.</div><div class="source-semantic-preview"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات من الشيت المحدد؛ وتبقى بقية السجلات ضمن المطابقة.</div></section>';
 }
-function applyInlineColumnRole(side,index,key){
- if(!F[side]||!Array.isArray(F[side].names)||!Array.isArray(F[side].data))return;
- if(!semanticColumnMap[side])semanticColumnMap[side]=guessSemanticColumnMap(side);
- if(!semanticColumnMap[1-side])semanticColumnMap[1-side]=F[1-side]?guessSemanticColumnMap(1-side):{};
+function applyInlineColumnRole(side,sourceKey,index,key){
+ const source=P[side].find(p=>p.sourceKey===sourceKey&&!p.off);
+ if(!source)return;
  const columnIndex=Number(index);
- if(!Number.isInteger(columnIndex)||columnIndex<0||columnIndex>=F[side].names.length)return;
+ if(!Number.isInteger(columnIndex)||columnIndex<0||columnIndex>=source.names.length)return;
  if(key!==''&&!INLINE_SEMANTIC_FIELDS.some(([field])=>field===key))return;
- INLINE_SEMANTIC_FIELDS.forEach(([otherKey])=>{
-  if(otherKey!==key&&String(semanticColumnMap[side][otherKey]??'')===String(columnIndex))semanticColumnMap[side][otherKey]='';
- });
- if(key===''){
-  INLINE_SEMANTIC_FIELDS.forEach(([field])=>{if(String(semanticColumnMap[side][field]??'')===String(columnIndex))semanticColumnMap[side][field]='';});
- }else semanticColumnMap[side][key]=String(columnIndex);
+ const profile=sourceSemanticProfiles[sourceKey]||(sourceSemanticProfiles[sourceKey]={});
+ Object.keys(profile).forEach(role=>{if(role!==key&&Number(profile[role])===columnIndex)delete profile[role];});
+ if(key==='')Object.keys(profile).forEach(role=>{if(Number(profile[role])===columnIndex)delete profile[role];});
+ else profile[key]=String(columnIndex);
  inlineColumnMappingTouched[side]=true;
- if(F[0]&&F[1]){
-  pairs=pairs.filter(p=>!p.semanticGenerated);
-  applySemanticColumnMapping({render:false});
-  renderPreFlight();
-  renderMapping();
- }else renderPreFlight();
+ rebuildSides();
 }
 
 function renderPreFlight(){
@@ -3208,8 +3221,24 @@ function renderPreFlight(){
 
   document.querySelectorAll('[data-inline-semantic]').forEach(el=>{
     el.onchange=()=>{
-      const [side,index]=el.dataset.inlineSemantic.split(':').map(Number);
-      applyInlineColumnRole(side,index,el.value);
+      const [side,sourceKey,index]=el.dataset.inlineSemantic.split(':');
+      applyInlineColumnRole(Number(side),sourceKey,Number(index),el.value);
+    };
+  });
+  document.querySelectorAll('[data-source-file]').forEach(el=>{
+    el.onchange=()=>{
+      const side=Number(el.dataset.sourceFile);
+      selectedFileName[side]=el.value;
+      const next=P[side].find(p=>!p.off&&p.fileName===el.value);
+      selectedSourceKey[side]=next?.sourceKey||null;
+      renderPreFlight();
+    };
+  });
+  document.querySelectorAll('[data-source-sheet]').forEach(el=>{
+    el.onchange=()=>{
+      const side=Number(el.dataset.sourceSheet);
+      selectedSourceKey[side]=el.value;
+      renderPreFlight();
     };
   });
   document.querySelectorAll('[data-sh-toggle]').forEach(el => {
@@ -4517,6 +4546,8 @@ async function handleFiles(side, fileList){
   const files = [...fileList];
   if(!files.length) return;
   semanticColumnMap[side] = null;
+  selectedFileName[side]=null;
+  selectedSourceKey[side]=null;
   $('i' + side).innerHTML = '<div class="sheet-item">جاري قراءة وفحص الملفات...</div>';
   const parts = [];
   let curName = '';
