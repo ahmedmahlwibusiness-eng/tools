@@ -402,7 +402,7 @@ function cleanSystemSettingsInput(raw) {
   const cleanColor = (value, defaultValue) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : defaultValue;
   const modules = {};
   for (const id of TOOL_IDS) {
-    modules[id] = id === "overtime" ? false : (typeof sourceModules[id] === "boolean" ? sourceModules[id] : fallback.modules[id]);
+    modules[id] = typeof sourceModules[id] === "boolean" ? sourceModules[id] : fallback.modules[id];
   }
   const theme = ["auto", "light", "dark", "sepia"].includes(appearance.defaultTheme) ? appearance.defaultTheme : "auto";
   const sizeValue = Number(appearance.defaultSize);
