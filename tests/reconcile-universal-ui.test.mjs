@@ -17,6 +17,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
   assert.doesNotMatch(page, /rc-page-intro/);
   assert.match(page, /reconcile-page/);
+  assert.match(page, /100vw - 64px/);
 });
 
 test('reconciliation hub embeds the reconciler without ResizeObserver feedback loops', () => {
@@ -24,6 +25,7 @@ test('reconciliation hub embeds the reconciler without ResizeObserver feedback l
   assert.match(hub, /محرك المطابقة الشامل/);
   assert.match(hub, /universal-reconciler-v15\.3\.html\?v=\d+/);
   assert.match(hub, /tg-universal-reconciler-height/);
+  assert.match(hub, /universal-reconciler-v15\\.3\\.html\\?v=9/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
@@ -54,6 +56,11 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /الربط الناتج تلقائياً من اختيارات معاينة الملفات/);
   assert.doesNotMatch(source, /ربط الأعمدة بين الطرفين \(/);
   assert.doesNotMatch(source, /sourceSemanticProfiles/);
+  assert.match(source, /const displayFields=useSelected\?semanticExtras:F\[sideIdx\]\.names\.map/);
+  assert.match(source, /...displayFields\.map\(x=>x\.label\)/);
+  assert.match(source, /displayFields\.map\(x=>showVal\(d\.r\[x\.index\]/);
+  assert.match(source, /function getSemanticDisplayColumns\(side\)/);
+  assert.match(source, /INLINE_SEMANTIC_FIELDS\.filter/);
   assert.match(source, /applySemanticColumnMapping/);
   assert.match(source, /semanticNetIndex/);
   assert.match(source, /رقم الحساب التحليلي/);
