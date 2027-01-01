@@ -3904,8 +3904,17 @@ function renderOutput(){
         </thead>
         <tbody>
           ${slice.map((r, idx) => {
-            const aInfo = r.as.length ? sideText(r.as, 0) : {keys:'', names:'', srcs:'', lines:''};
-            const bInfo = r.bs.length ? sideText(r.bs, 1) : {keys:'', names:'', srcs:'', lines:''};
+            // Guard the renderer against malformed result records without silently hiding the anomaly.
+            // pushResult normally guarantees both sides are arrays; retain a visible audit warning if
+            // a legacy/corrupt record reaches the dashboard.
+            if(!Array.isArray(r?.as) || !Array.isArray(r?.bs)){
+              const missingSides = [!Array.isArray(r?.as) ? 'الأول' : '', !Array.isArray(r?.bs) ? 'الثاني' : ''].filter(Boolean).join(' و');
+              keySafetyWarnings.push(`سجل نتيجة غير مكتمل (${r?.gKey || 'بدون معرّف'}): بيانات الطرف ${missingSides} ليست قائمة صفوف؛ لم تُحذف ملفات المصدر.`);
+              r.as = Array.isArray(r?.as) ? r.as : [];
+              r.bs = Array.isArray(r?.bs) ? r.bs : [];
+            }
+            const aInfo = r.as.length ? sideText(r.as, 0) : {keys:'', names:'', srcs:'', lines:'', mapped:[]};
+            const bInfo = r.bs.length ? sideText(r.bs, 1) : {keys:'', names:'', srcs:'', lines:'', mapped:[]};
             const aVal = M_COLS.length ? fromScaled(amtSum(r.as, 0, 0)) : null;
             const bVal = M_COLS.length ? fromScaled(amtSum(r.bs, 1, 0)) : null;
             const diffV = M_COLS.length && Number.isFinite(aVal) && Number.isFinite(bVal) ? Math.round((aVal - bVal) * 100) / 100 : NaN;
