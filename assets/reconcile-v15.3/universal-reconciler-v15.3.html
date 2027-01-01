@@ -3113,11 +3113,17 @@ function renderInlineColumnPreview(side){
  if(!source||!Array.isArray(source.names)||!Array.isArray(source.data))return '';
  if(!semanticColumnMap[side])semanticColumnMap[side]=guessSemanticColumnMap(side);
  const mapping=semanticColumnMap[side]||{};
+ const otherSide=1-side;
+ if(F[otherSide]&&!semanticColumnMap[otherSide])semanticColumnMap[otherSide]=guessSemanticColumnMap(otherSide);
+ const otherMap=semanticColumnMap[otherSide]||{};
  const data=source.data.slice(0,8);
  const columns=source.names.map((name,i)=>{
   const assigned=INLINE_SEMANTIC_FIELDS.find(([key])=>String(mapping[key]??'')===String(i));
+  const counterpart=assigned?Number(otherMap[assigned[0]]):-1;
+  const counterpartName=Number.isInteger(counterpart)&&counterpart>=0&&F[otherSide]?.names?.[counterpart]
+   ? '↔ '+esc(F[otherSide].names[counterpart]) : '↔ لم يُحدد العمود المقابل بعد';
   const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
-  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(name)+'</b><select data-inline-semantic="'+side+':'+i+'" aria-label="ربط العمود '+esc(name)+'">'+opts+'</select></div></th>';
+  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(name)+'</b><select data-inline-semantic="'+side+':'+i+'" aria-label="ربط العمود '+esc(name)+'">'+opts+'</select>'+(assigned?'<small class="inline-counterpart">'+counterpartName+'</small>':'')+'</div></th>';
  }).join('');
  const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>'+esc(d.sheet||'')+' · صف '+esc(d.line??d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
  const count=INLINE_SEMANTIC_FIELDS.filter(([key])=>mapping[key]!==''&&mapping[key]!=null).length;
