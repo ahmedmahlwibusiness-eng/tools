@@ -1560,14 +1560,27 @@ function ensureSemanticNetColumn(sideIdx){
  side.data.forEach(d=>{const rd=di>=0?d.r[di]:'';const rc=ci>=0?d.r[ci]:'';const dv=isBlankOrDash(rd)?0:parseMoney(rd);const cv=isBlankOrDash(rc)?0:parseMoney(rc);d.r.push(dv===null||cv===null?'غير مقروء':fromScaled(dv-cv));});
  const col=profileCols([name],side.data)[0];side.cols.push({...col,i:index,isDcNet:true,type:'num'});side.semanticNetIndex=index;return index;
 }
-function applySemanticColumnMapping(){
- if(!F[0]||!F[1])return;const na=ensureSemanticNetColumn(0),nb=ensureSemanticNetColumn(1);const out=[];
+function autoLinkSemanticCounterpart(changedSide,key){
+ const other=1-changedSide;
+ if(!semanticColumnMap[other]) semanticColumnMap[other]=guessSemanticColumnMap(other);
+ const current=semanticColumnMap[other][key];
+ if(current!==''&&current!=null) return;
+ const guessed=guessSemanticColumnMap(other)[key];
+ if(guessed!==''&&guessed!=null) semanticColumnMap[other][key]=String(guessed);
+}
+function applySemanticColumnMapping(opts={}){
+ if(!F[0]||!F[1])return;
+ const na=ensureSemanticNetColumn(0),nb=ensureSemanticNetColumn(1),out=[];
  const add=(role,key,label)=>{const a=semanticColumnMap[0][key],b=semanticColumnMap[1][key];if(a!==''&&b!==''&&a!=null&&b!=null)out.push({role,a:Number(a),b:Number(b),semanticGenerated:true,semanticLabel:label});};
  add('key','mainCode','رقم الحساب الرئيسي');add('key','analyticCode','رقم الحساب التحليلي');
  add('name','mainName','اسم الحساب الرئيسي');add('name','analyticName','اسم الحساب التحليلي');
  add('partition','currency','العملة');add('partition','branch','الفرع / الوحدة');add('date','date','التاريخ');
  if(na>=0&&nb>=0)out.push({role:'amount',a:na,b:nb,semanticGenerated:true,semanticLabel:'صافي المدين − الدائن'});
- pairs=out;applyDocType();renderMapping();markStale();
+ // Keep manually added mappings, while refreshing only the generated semantic links.
+ pairs=[...pairs.filter(p=>!p.semanticGenerated),...out];
+ applyDocType();
+ if(opts.render!==false) renderMapping();
+ markStale();
 }
 function buildRowClassifier(sideIdx){
   const side = F[sideIdx];
@@ -3515,10 +3528,15 @@ function renderMapping(){
     </details>`;
 
   box.querySelectorAll('[data-semantic-side]').forEach(sel => {
-    sel.onchange = () => { const side=Number(sel.dataset.semanticSide); semanticColumnMap[side][sel.dataset.semanticKey] = sel.value; syncSemanticPreview(side); };
+    sel.onchange = () => {
+      const side=Number(sel.dataset.semanticSide), key=sel.dataset.semanticKey;
+      semanticColumnMap[side][key]=sel.value;
+      autoLinkSemanticCounterpart(side,key);
+      applySemanticColumnMapping();
+    };
   });
   syncSemanticPreview(0); syncSemanticPreview(1);
-  $('btnApplySemantic').onclick = applySemanticColumnMapping;
+  $('btnApplySemantic').onclick = () => applySemanticColumnMapping();
   box.querySelectorAll('[data-pk]').forEach(sel => {
     sel.onchange = () => {
       const idx = +sel.parentElement.dataset.pidx;
