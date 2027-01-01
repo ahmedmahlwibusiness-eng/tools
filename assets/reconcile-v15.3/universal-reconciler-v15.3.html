@@ -2935,7 +2935,16 @@ function sideTitleWithFile(sideIdx, sep = ' — '){
   const fn = getSideFileLabel(sideIdx);
   return fn ? `${base}${sep}${fn}` : base;
 }
-function rowSourceDisplay(d){
+function getSideFileCount(sideIdx){
+  const active = (P[sideIdx] || []).filter(p => !p.off);
+  return new Set(active.map(p => String(p.fileName || '').trim()).filter(Boolean)).size;
+}
+function rowSourceDisplay(d, sideIdx = null){
+  // In a multi-file side, identify the actual workbook; otherwise preserve the
+  // existing sheet-level source label for single-file comparisons.
+  if(sideIdx !== null && getSideFileCount(sideIdx) > 1){
+    return String(d?.file || '').trim() || String(d?.source || '').trim();
+  }
   const sh = String(d?.sheet || '').trim();
   if(sh) return sh;
   const src = String(d?.source || '');
@@ -3886,7 +3895,9 @@ async function exportExcelReport(){
   wsMast.mergeCells('N1:P1'); wsMast.getCell('N1').value = 'النتيجة والتدقيق'; styleCell(wsMast.getCell('N1'), {center:true, bold:true, color:'FFFFFFFF', fill:'FF2D3C4B'});
   wsMast.getRow(1).height = 34;
 
-  const rH2 = wsMast.addRow(['الفئة','العملة / النطاق','المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1','المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2','فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة']);
+  const multiFileSide0 = getSideFileCount(0) > 1;
+  const multiFileSide1 = getSideFileCount(1) > 1;
+  const rH2 = wsMast.addRow(['الفئة','العملة / النطاق',multiFileSide0?'الملف المصدر 1':'المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1',multiFileSide1?'الملف المصدر 2':'المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2','فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة']);
   rH2.height = 26;
   rH2.eachCell(c => styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill:'FF1F4E78'}));
 
@@ -3899,7 +3910,7 @@ async function exportExcelReport(){
     return net >= 0 ? [net || null, null] : [null, Math.abs(net)];
   };
   const getSideLabel = (rows, s) => ({
-    src: [...new Set(rows.map(rowSourceDisplay).filter(Boolean))].join(' + '),
+    src: [...new Set(rows.map(d => rowSourceDisplay(d, s)).filter(Boolean))].join(' + '),
     nm: [...new Set(rows.map(d => resolveEntityName(d, s)).filter(Boolean))].join(' — ')
   });
 
