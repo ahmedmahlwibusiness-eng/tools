@@ -25,7 +25,7 @@ test('reconciliation hub embeds the reconciler without ResizeObserver feedback l
   assert.match(hub, /محرك المطابقة الشامل/);
   assert.match(hub, /universal-reconciler-v15\.3\.html\?v=\d+/);
   assert.match(hub, /tg-universal-reconciler-height/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=9/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=10/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
