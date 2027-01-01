@@ -1568,6 +1568,11 @@ function autoLinkSemanticCounterpart(changedSide,key){
  const guessed=guessSemanticColumnMap(other)[key];
  if(guessed!==''&&guessed!=null) semanticColumnMap[other][key]=String(guessed);
 }
+function getSemanticDisplayColumns(side){
+ const m=semanticColumnMap[side]||{};
+ const defs=[['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']];
+ return defs.filter(([key])=>m[key]!==''&&m[key]!=null).map(([key,label])=>({key,label,index:Number(m[key])}));
+}
 function applySemanticColumnMapping(opts={}){
  if(!F[0]||!F[1])return;
  const na=ensureSemanticNetColumn(0),nb=ensureSemanticNetColumn(1),out=[];
@@ -3416,13 +3421,8 @@ function renderMapping(){
   if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
   const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
   const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div>' + semanticPreview(side) + '</section>';
-  const semanticDisplayColumns = side => {
-    const m=semanticColumnMap[side]||{};
-    const defs=[['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']];
-    return defs.filter(([key])=>m[key]!==''&&m[key]!=null).map(([key,label])=>({key,label,index:Number(m[key])}));
-  };
   const semanticPreview = side => {
-    const data=F[side].data.slice(0,15), extra=semanticDisplayColumns(side);
+    const data=F[side].data.slice(0,15), extra=getSemanticDisplayColumns(side);
     const headers=F[side].names.map((name,i)=>'<th data-preview-side="'+side+'" data-preview-col="'+i+'"><small>#'+(i+1)+'</small><br>'+esc(name)+'</th>').join('')+
       extra.map(x=>'<th class="semantic-derived-head"><small>مُعرّف</small><br>'+esc(x.label)+'</th>').join('');
     const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>صف '+esc(d.line??d.n??'')+'</small></td>'+
@@ -4141,7 +4141,7 @@ async function exportExcelReport(){
 
   // ---- الطرف الأول & الطرف الثاني ----
   const writeSrcSheet = (ws, sideIdx) => {
-    const semanticExtras=semanticDisplayColumns(sideIdx);
+    const semanticExtras=getSemanticDisplayColumns(sideIdx);
     const hdr=['الفئة المستنتجة','المستوى','المصدر','الصف',...F[sideIdx].names,...semanticExtras.map(x=>'معرّف: '+x.label)];
     const rh=ws.addRow(hdr);rh.height=24;
     rh.eachCell(c=>styleCell(c,{center:true,bold:true,color:'FFFFFFFF',fill:sideIdx===0?'FF1D5F8A':'FF6D3B7D'}));
