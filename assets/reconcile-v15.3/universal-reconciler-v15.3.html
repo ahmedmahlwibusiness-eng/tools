@@ -3101,14 +3101,14 @@ function sourceSemanticProfile(part){
 function saveSourceSemanticProfiles(){
  writeStoredPreference('mutabaqa_v15_source_semantic_profiles',JSON.stringify(sourceSemanticProfiles));
 }
-let activeSourceSemanticSheet=[0,0];
-function renderSourceSemanticEditor(side){
- const included=P[side].map((part,idx)=>({part,idx})).filter(x=>!x.part.off);
+let activeSourceSemanticSheet={side:0,idx:0};
+function renderSourceSemanticEditor(){
+ const included=[0,1].flatMap(side=>P[side].map((part,idx)=>({side,idx,part})).filter(x=>!x.part.off));
  if(!included.length)return '<section class="source-semantic-card"><strong>لا توجد أوراق محددة للتعريف</strong><div class="meta">ضع علامة الصح على ورقة واحدة على الأقل لعرض خيارات تعريف أعمدتها.</div></section>';
- let selected=included.find(x=>x.idx===activeSourceSemanticSheet[side])||included[0];
- activeSourceSemanticSheet[side]=selected.idx;
- const part=selected.part,idx=selected.idx,profile=sourceSemanticProfile(part);
- const sheetOptions=included.map(x=>'<option value="'+x.idx+'" '+(x.idx===idx?'selected':'')+'>'+esc((x.part.fileName||'ملف')+' — '+(x.part.sheetName||'ورقة'))+'</option>').join('');
+ let selected=included.find(x=>x.side===activeSourceSemanticSheet.side&&x.idx===activeSourceSemanticSheet.idx)||included[0];
+ activeSourceSemanticSheet={side:selected.side,idx:selected.idx};
+ const part=selected.part,side=selected.side,idx=selected.idx,profile=sourceSemanticProfile(part);
+ const sheetOptions=included.map(x=>'<option value="'+x.side+':'+x.idx+'" '+(x.side===side&&x.idx===idx?'selected':'')+'>'+(x.side===0?'الطرف الأول':'الطرف الثاني')+' — '+esc((x.part.fileName||'ملف')+' — '+(x.part.sheetName||'ورقة'))+'</option>').join('');
  const fields=SOURCE_SEMANTIC_FIELDS.map(([key,label])=>{
   const opts='<option value="">— غير محدد —</option>'+part.names.map((name,i)=>'<option value="'+i+'" '+(profile[key]===String(i)?'selected':'')+'>'+esc(name)+'</option>').join('');
   return '<label class="source-semantic-field">'+esc(label)+'<select data-source-semantic="'+side+':'+idx+':'+key+'">'+opts+'</select></label>';
@@ -3117,7 +3117,7 @@ function renderSourceSemanticEditor(side){
  const sample=part.data.slice(0,5);
  const columnList=part.names.map((name,i)=>'<span class="pill">'+(i+1)+'. '+esc(name)+'</span>').join(' ');
  const preview=chosen.length?'<div class="source-semantic-preview"><table><thead><tr><th>صف المصدر</th>'+chosen.map(([key,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+sample.map(d=>'<tr><td>'+esc(d.n)+'</td>'+chosen.map(([key])=>'<td>'+esc(d.r[Number(profile[key])]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="preview-box">حدد الأعمدة لعرض معاينة الكشف الدلالي لهذه الورقة.</div>';
- return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>تعريف الأعمدة — اختر الورقة المحددة</strong><span class="pill info">'+chosen.length+' / '+SOURCE_SEMANTIC_FIELDS.length+' حقول محددة</span></div><label class="source-semantic-field">الملف والورقة <select data-source-semantic-sheet="'+side+'">'+sheetOptions+'</select></label><div class="meta"><b>الملف:</b> '+esc(part.fileName||'—')+'　 <b>الورقة:</b> '+esc(part.sheetName||'—')+'　 <b>صفوف البيانات:</b> '+part.data.length+'　 <b>أعمدة:</b> '+part.names.length+'</div><div class="meta">أسماء الأعمدة المكتشفة في الورقة المختارة:</div><div class="source-semantic-note">'+columnList+'</div><div class="source-semantic-fields">'+fields+'</div>'+preview+'</section>';
+ return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>تعريف الأعمدة — واجهة موحدة لكل الشيتات المحددة</strong><span class="pill info">'+chosen.length+' / '+SOURCE_SEMANTIC_FIELDS.length+' حقول محددة</span></div><label class="source-semantic-field">الطرف والملف والورقة <select data-source-semantic-sheet>'+sheetOptions+'</select></label><div class="meta"><b>الملف:</b> '+esc(part.fileName||'—')+'　 <b>الورقة:</b> '+esc(part.sheetName||'—')+'　 <b>صفوف البيانات:</b> '+part.data.length+'　 <b>أعمدة:</b> '+part.names.length+'</div><div class="meta">أسماء الأعمدة المكتشفة في الورقة المختارة:</div><div class="source-semantic-note">'+columnList+'</div><div class="source-semantic-fields">'+fields+'</div>'+preview+'</section>';
 }
 function updateSourceSemanticField(side,idx,key,value){
  const part=P[side]?.[idx];if(!part)return;
@@ -3172,7 +3172,7 @@ function renderPreFlight(){
         ${p.scopeReason ? `<div class="meta" style="width:100%;color:var(--muted)">${esc(p.scopeReason)}</div>` : ''}
         <label class="meta">صف العناوين: <input type="number" min="1" max="50" value="${p.headerRow}" data-sh-hdr="${side}:${idx}"></label>
       </div>`).join('');
-    const semanticEditors = renderSourceSemanticEditor(side);
+    const semanticEditors = side===0 ? renderSourceSemanticEditor() : '';
     const unifiedSemanticPreview = renderUnifiedSemanticPreview(side);
 
 
@@ -3201,8 +3201,8 @@ function renderPreFlight(){
 
   document.querySelectorAll('[data-source-semantic-sheet]').forEach(el=>{
     el.onchange=()=>{
-      const side=Number(el.dataset.sourceSemanticSheet);
-      activeSourceSemanticSheet[side]=Number(el.value);
+      const [side,idx]=el.value.split(':').map(Number);
+      activeSourceSemanticSheet={side,idx};
       renderPreFlight();
     };
   });
