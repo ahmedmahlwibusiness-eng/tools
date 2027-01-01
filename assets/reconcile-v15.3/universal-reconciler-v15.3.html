@@ -730,6 +730,19 @@ button[aria-pressed=true]{
 }
 .stmt-card table td:last-child{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
 
+
+/* Live source-sheet preview used while assigning semantic columns */
+.semantic-preview-wrap{overflow:auto;max-height:360px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);margin-top:10px}
+.semantic-preview{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.78rem}
+.semantic-preview th,.semantic-preview td{min-width:118px;max-width:240px;padding:7px 9px;border-inline-end:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.semantic-preview th{position:sticky;top:0;z-index:2;background:var(--card-elev)}
+.semantic-preview .preview-meta{position:sticky;right:0;z-index:3;min-width:110px;background:var(--bg-subtle)}
+.semantic-preview td.preview-meta{z-index:1}
+.semantic-preview .preview-selected{background:#dcfce7!important;color:#14532d!important;box-shadow:inset 0 0 0 2px #16a34a;font-weight:700}
+.semantic-preview th.preview-selected{background:#bbf7d0!important;color:#14532d!important}
+.semantic-preview-note{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:.78rem}
+.semantic-preview-note .dot{width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block}
+
 /* ===== TABLES ===== */
 .scroll{
   overflow:auto;
@@ -3389,7 +3402,24 @@ function renderMapping(){
   if(!semanticColumnMap[0]) semanticColumnMap[0] = guessSemanticColumnMap(0);
   if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
   const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
-  const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div></section>';
+  const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div>' + semanticPreview(side) + '</section>';
+  const semanticPreview = side => {
+    const data = F[side].data.slice(0, 15);
+    const headers = F[side].names.map((name, i) =>
+      '<th data-preview-side="' + side + '" data-preview-col="' + i + '"><small>#' + (i+1) + '</small><br>' + esc(name) + '</th>').join('');
+    const rows = data.map(d => '<tr><td class="preview-meta">' + esc(d.source || d.file || '') + '<br><small>صف ' + esc(d.line ?? d.n ?? '') + '</small></td>' +
+      F[side].names.map((_, i) => '<td data-preview-side="' + side + '" data-preview-col="' + i + '" title="' + esc(showVal(d.r[i] ?? '')) + '">' + esc(showVal(d.r[i] ?? '')) + '</td>').join('') + '</tr>').join('');
+    return '<div class="semantic-preview-note"><span class="dot"></span> معاينة فعلية من الملف — أول ' + data.length + ' صفوف بيانات. اختر العمود من القوائم أعلاه وسيظهر بلون أخضر هنا.</div>' +
+      '<div class="semantic-preview-wrap"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / رقم الصف</th>' + headers + '</tr></thead><tbody>' +
+      (rows || '<tr><td colspan="' + (F[side].names.length+1) + '">لا توجد صفوف للمعاينة</td></tr>') + '</tbody></table></div>';
+  };
+  const syncSemanticPreview = side => {
+    const map = semanticColumnMap[side] || {};
+    const selected = new Set(Object.values(map).filter(v => v !== '' && v != null).map(Number));
+    box.querySelectorAll('[data-preview-side="' + side + '"][data-preview-col]').forEach(cell => {
+      cell.classList.toggle('preview-selected', selected.has(Number(cell.dataset.previewCol)));
+    });
+  };
   const roles = [
     ['partition', 'عزل إلزامي (عملة / فرع / وحدة)'],
     ['key', 'مفتاح / مرجع (يدعم المركب)'],
@@ -3485,8 +3515,9 @@ function renderMapping(){
     </details>`;
 
   box.querySelectorAll('[data-semantic-side]').forEach(sel => {
-    sel.onchange = () => { semanticColumnMap[Number(sel.dataset.semanticSide)][sel.dataset.semanticKey] = sel.value; };
+    sel.onchange = () => { const side=Number(sel.dataset.semanticSide); semanticColumnMap[side][sel.dataset.semanticKey] = sel.value; syncSemanticPreview(side); };
   });
+  syncSemanticPreview(0); syncSemanticPreview(1);
   $('btnApplySemantic').onclick = applySemanticColumnMapping;
   box.querySelectorAll('[data-pk]').forEach(sel => {
     sel.onchange = () => {
