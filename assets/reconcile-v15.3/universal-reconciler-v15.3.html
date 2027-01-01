@@ -4099,6 +4099,12 @@ async function exportExcelReport(){
   const wsNew  = wb.addWorksheet('الطرف الثاني',   {views:[{rightToLeft:true, state:'frozen', ySplit:1}]});
   const wsDiff = wb.addWorksheet('الفوارق',        {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsMast = wb.addWorksheet('الخلاصة',        {views:[{rightToLeft:true, state:'frozen', xSplit:2, ySplit:2}]});
+  // The summary must expose every semantic field approved for each side independently.
+  const excelSemanticCols0 = getSemanticDisplayColumns(0);
+  const excelSemanticCols1 = getSemanticDisplayColumns(1);
+  const excelSummaryBaseCols = 16;
+  const excelSummaryLastCol = excelSummaryBaseCols + excelSemanticCols0.length + excelSemanticCols1.length;
+  const excelColLetter = n => { let s=''; while(n){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
   const wsCtrl = wb.addWorksheet('فحص_الرقابي',    {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsSrc  = wb.addWorksheet('مصادر_البيانات', {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsList = wb.addWorksheet('قوائم_المساعد',  {state:'veryHidden'});
@@ -4109,11 +4115,26 @@ async function exportExcelReport(){
   wsMast.mergeCells('G1:J1'); wsMast.getCell('G1').value = side1Title; styleCell(wsMast.getCell('G1'), {center:true, bold:true, fill:'FFE2EFDA', wrap:true});
   wsMast.mergeCells('K1:M1'); wsMast.getCell('K1').value = 'الفارق'; styleCell(wsMast.getCell('K1'), {center:true, bold:true, fill:'FFFFC000'});
   wsMast.mergeCells('N1:P1'); wsMast.getCell('N1').value = 'النتيجة والتدقيق'; styleCell(wsMast.getCell('N1'), {center:true, bold:true, color:'FFFFFFFF', fill:'FF2D3C4B'});
+  let dynamicSummaryCol = excelSummaryBaseCols + 1;
+  if(excelSemanticCols0.length){
+    const start=dynamicSummaryCol, end=start+excelSemanticCols0.length-1;
+    if(end>start) wsMast.mergeCells(1,start,1,end);
+    wsMast.getCell(1,start).value='الحقول المعتمدة — الطرف الأول';
+    styleCell(wsMast.getCell(1,start),{center:true,bold:true,color:'FFFFFFFF',fill:'FFFCE4D6',wrap:true});
+    dynamicSummaryCol=end+1;
+  }
+  if(excelSemanticCols1.length){
+    const start=dynamicSummaryCol, end=start+excelSemanticCols1.length-1;
+    if(end>start) wsMast.mergeCells(1,start,1,end);
+    wsMast.getCell(1,start).value='الحقول المعتمدة — الطرف الثاني';
+    styleCell(wsMast.getCell(1,start),{center:true,bold:true,color:'FFFFFFFF',fill:'FFE2EFDA',wrap:true});
+  }
   wsMast.getRow(1).height = 34;
 
   const multiFileSide0 = getSideFileCount(0) > 1;
   const multiFileSide1 = getSideFileCount(1) > 1;
-  const rH2 = wsMast.addRow(['الفئة','العملة / النطاق',multiFileSide0?'الملف المصدر 1':'المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1',multiFileSide1?'الملف المصدر 2':'المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2','فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة']);
+  const rH2 = wsMast.addRow(['الفئة','العملة / النطاق',multiFileSide0?'الملف المصدر 1':'المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1',multiFileSide1?'الملف المصدر 2':'المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2','فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة',
+    ...excelSemanticCols0.map(col=>col.label), ...excelSemanticCols1.map(col=>col.label)]);
   rH2.height = 26;
   rH2.eachCell(c => styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill:'FF1F4E78'}));
 
@@ -4138,6 +4159,8 @@ async function exportExcelReport(){
     const [dr2, cr2] = rec.bs.length ? getSideDC(rec.bs, 1) : [null, null];
     const hasInvalidSide = (rec.as.length && (dr1 === 'غير مكتمل' || cr1 === 'غير مكتمل')) || (rec.bs.length && (dr2 === 'غير مكتمل' || cr2 === 'غير مكتمل'));
     const diffNet = hasInvalidSide ? 'غير مكتمل' : Math.round((((dr1||0)-(cr1||0)) - ((dr2||0)-(cr2||0))) * 100) / 100;
+    const semanticValues0 = excelSemanticCols0.map(col => [...new Set(rec.as.map(d=>String(d?.r?.[col.index]??'').trim()).filter(Boolean))].join(' + '));
+    const semanticValues1 = excelSemanticCols1.map(col => [...new Set(rec.bs.map(d=>String(d?.r?.[col.index]??'').trim()).filter(Boolean))].join(' + '));
     const row = wsMast.addRow([
       rec.cat, rec.part,
       s0.src, s0.nm, dr1, cr1,
@@ -4145,7 +4168,8 @@ async function exportExcelReport(){
       hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND(N(E${rNum})-N(I${rNum}),2)`, result: Math.round(((dr1||0)-(dr2||0))*100)/100},
       hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND(N(F${rNum})-N(J${rNum}),2)`, result: Math.round(((cr1||0)-(cr2||0))*100)/100},
       hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND((N(E${rNum})-N(F${rNum}))-(N(I${rNum})-N(J${rNum})),2)`, result: diffNet},
-      STATUS_META[rec.st].label, rec.rule, [rec.customNote, rec.why, hasInvalidSide ? 'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.' : ''].filter(Boolean).join(' — ')
+      STATUS_META[rec.st].label, rec.rule, [rec.customNote, rec.why, hasInvalidSide ? 'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.' : ''].filter(Boolean).join(' — '),
+      ...semanticValues0, ...semanticValues1
     ]);
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {
       center: [1,2,14,15].includes(ci),
@@ -4162,8 +4186,11 @@ async function exportExcelReport(){
   ]);
   totRow.height = 24;
   totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[5,6,9,10,11,12,13].includes(ci)?NUM_FMT:undefined}));
-  wsMast.autoFilter = `A2:P${LAST_ROW}`;
-  wsMast.columns = [22,14,24,36,15,15,24,36,15,15,14,14,15,22,24,44].map(w => ({width:w}));
+  wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
+  wsMast.columns = [
+    22,14,24,36,15,15,24,36,15,15,14,14,15,22,24,44,
+    ...excelSemanticCols0.map(()=>22), ...excelSemanticCols1.map(()=>22)
+  ].map(w => ({width:w}));
   // Match the browser's grouped, readable comparison grid in Excel: wrapped text,
   // consistent vertical alignment, row spacing, and clear cell borders.
   wsMast.eachRow({includeEmpty:true}, (row, rowNumber) => {
@@ -4185,6 +4212,10 @@ async function exportExcelReport(){
   });
   wsMast.getRow(1).height = 38;
   wsMast.getRow(2).height = 32;
+  for(let col=excelSummaryBaseCols+1;col<=excelSummaryLastCol;col++){
+    const cell=wsMast.getCell(2,col);
+    styleCell(cell,{center:true,bold:true,color:'FFFFFFFF',fill:col<excelSummaryBaseCols+1+excelSemanticCols0.length?'FFFCE4D6':'FFE2EFDA',wrap:true});
+  }
   appendFormalFooter(wsMast, 'A', 'P', wsMast.rowCount + 2);
 
   // ---- الفوارق ----
