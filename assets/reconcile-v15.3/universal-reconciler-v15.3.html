@@ -1535,7 +1535,7 @@ const SEMANTIC_COLUMN_DEFS = [
 ];
 function guessSemanticColumnMap(sideIdx){
  const cols=F[sideIdx]?F[sideIdx].cols:[];const pick=re=>{const c=cols.find(x=>re.test(x.name));return c?c.i:'';};
- const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i)};
+ const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i)};
  if(m.mainCode!==''&&m.mainCode===m.analyticCode)m.analyticCode='';if(m.mainName!==''&&m.mainName===m.analyticName)m.analyticName='';return m;
 }
 function ensureSemanticNetColumn(sideIdx){
