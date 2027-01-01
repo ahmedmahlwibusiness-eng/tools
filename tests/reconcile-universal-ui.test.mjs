@@ -48,6 +48,8 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /sourceSemanticProfiles/);
   assert.match(source, /data-source-semantic/);
   assert.match(source, /buildUnifiedSemanticPreview/);
+  assert.match(source, /renderUnifiedSemanticPreview/);
+  assert.match(source, /معاينة الكشف الدلالي الموحد للطرف/);
   assert.match(source, /تعريف أعمدة هذه الورقة يدوياً/);
   assert.match(source, /sourceKey: JSON\.stringify/);
   assert.match(source, /Per-source manual semantic profiles/);
