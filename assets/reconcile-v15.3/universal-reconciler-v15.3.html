@@ -165,7 +165,7 @@ body{
   font:400 14.5px/1.7 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
-main{max-width:1380px;width:100%;margin:0 auto}
+main{max-width:none;width:100%;margin:0 auto}
 
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar{width:9px;height:9px}
@@ -738,7 +738,16 @@ button[aria-pressed=true]{
 .source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
 .source-semantic-field select{width:100%;min-width:0}
 .source-semantic-note{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-subtle)}
-.inline-map-head{display:grid;gap:6px;min-width:150px;white-space:normal}.inline-map-head select{width:100%;max-width:220px;font-size:.78rem}
+.inline-map-head{display:grid;gap:8px;min-width:220px;white-space:normal}.inline-map-head select{width:100%;min-width:200px;max-width:320px;font-size:.88rem;min-height:38px}
+.inline-column-mapper{width:100%;margin:14px 0;padding:16px}
+.inline-column-mapper .source-semantic-preview{max-height:520px;width:100%}
+.inline-column-mapper .semantic-preview{width:max-content;min-width:100%}
+#i0,#i1{width:100%;min-width:0}
+#map,#out{width:100%;max-width:none}
+#out .scroll{width:100%;overflow:auto}
+#out table{min-width:100%}
+@media(min-width:1100px){body{padding:12px clamp(10px,1.3vw,24px)}main{padding-inline:0}}
+
 .source-semantic-preview{overflow:auto;max-height:220px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
 .source-semantic-preview table{border-collapse:collapse;width:100%;font-size:.78rem;white-space:nowrap}
 .source-semantic-preview th,.source-semantic-preview td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
@@ -3654,13 +3663,26 @@ function renderOutput(){
   const M_COLS = pairs.filter(p => p.role === 'amount');
   const INFO_COLS = pairs.filter(p => p.role === 'info');
 
+  const DISPLAY_SEMANTIC_FIELDS = [
+    ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],
+    ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],
+    ['debit','مدين'],['credit','دائن'],['balance','الرصيد / المبلغ'],
+    ['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
+  ];
+  const visibleSemanticCols = s => DISPLAY_SEMANTIC_FIELDS
+    .filter(([key]) => semanticColumnMap[s] && semanticColumnMap[s][key] !== '' && semanticColumnMap[s][key] != null)
+    .map(([key,label]) => ({key,label,index:Number(semanticColumnMap[s][key])}));
   const sideText = (rows, s) => {
     const keys = K_COLS.map(p => [...new Set(rows.map(d => showVal(d.r[p[s ? 'b' : 'a']])).filter(Boolean))].join(' + ')).filter(Boolean).join(' | ');
     const names = (N_COLS.length ? N_COLS : INFO_COLS.slice(0, 1))
       .map(p => [...new Set(rows.map(d => String(d.r[p[s ? 'b' : 'a']] ?? '').trim()).filter(Boolean))].join(' + ')).filter(Boolean).join(' — ');
     const srcs = [...new Set(rows.map(rowSourceDisplay).filter(Boolean))].join(' + ');
     const lines = rows.length <= 3 ? rows.map(d => d.line).join(',') : `${rows.length} سطر`;
-    return {keys, names: names || srcs, srcs, lines};
+    const mapped = visibleSemanticCols(s).map(col => ({
+      ...col,
+      value:[...new Set(rows.map(d=>String(d.r[col.index]??'').trim()).filter(Boolean))].join(' + ')
+    }));
+    return {keys, names: names || srcs, srcs, lines, mapped};
   };
   const amtSum = (rows, s, idx) => sumRowAmounts(rows, s, M_COLS[idx][s ? 'b' : 'a']);
 
@@ -3827,8 +3849,8 @@ function renderOutput(){
             <th colspan="${M_COLS.length ? 5 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
           </tr>
           <tr>
-            <th class="sub0 edge">المصدر / الصف</th><th class="sub0">الاسم / الحساب</th>${M_COLS.length ? '<th class="sub0 sortable" tabindex="0" data-sort="a">المبلغ 1 ⇅</th>' : ''}
-            <th class="sub1 edge">المصدر / الصف</th><th class="sub1">الاسم / الحساب</th>${M_COLS.length ? '<th class="sub1 sortable" tabindex="0" data-sort="b">المبلغ 2 ⇅</th>' : ''}
+            <th class="sub0 edge">المصدر / الصف</th>${visibleSemanticCols(0).map(col=>'<th class="sub0">'+esc(col.label)+'</th>').join('') || '<th class="sub0">الاسم / الحساب</th>'}${M_COLS.length ? '<th class="sub0 sortable" tabindex="0" data-sort="a">إجمالي المطابقة 1 ⇅</th>' : ''}
+            <th class="sub1 edge">المصدر / الصف</th>${visibleSemanticCols(1).map(col=>'<th class="sub1">'+esc(col.label)+'</th>').join('') || '<th class="sub1">الاسم / الحساب</th>'}${M_COLS.length ? '<th class="sub1 sortable" tabindex="0" data-sort="b">إجمالي المطابقة 2 ⇅</th>' : ''}
             ${M_COLS.length ? '<th class="subr edge sortable" tabindex="0" data-sort="d">الفارق ⇅</th>' : ''}<th class="subr${M_COLS.length ? '' : ' edge'}">الحالة</th><th class="subr">القاعدة</th><th class="subr">ملاحظة المراجع</th><th class="subr">إجراء</th>
           </tr>
         </thead>
@@ -3851,10 +3873,10 @@ function renderOutput(){
               <td class="ctr">${esc(r.cat)}</td>
               <td class="ctr">${esc(r.part)}</td>
               <td class="s0 edge">${r.as.length ? `${esc(aInfo.srcs)} <small>(${esc(aInfo.lines)})</small>` : ''}</td>
-              <td class="s0">${esc(aInfo.names)}</td>
+              ${aInfo.mapped.length ? aInfo.mapped.map(col=>'<td class="s0">'+esc(col.value)+'</td>').join('') : '<td class="s0">'+esc(aInfo.names)+'</td>'}
               ${M_COLS.length ? `<td class="s0 num">${r.as.length ? fmtNum(aVal) : ''}</td>` : ''}
               <td class="s1 edge">${r.bs.length ? `${esc(bInfo.srcs)} <small>(${esc(bInfo.lines)})</small>` : ''}</td>
-              <td class="s1">${esc(bInfo.names)}</td>
+              ${bInfo.mapped.length ? bInfo.mapped.map(col=>'<td class="s1">'+esc(col.value)+'</td>').join('') : '<td class="s1">'+esc(bInfo.names)+'</td>'}
               ${M_COLS.length ? `<td class="s1 num">${r.bs.length ? fmtNum(bVal) : ''}</td>` : ''}
               ${M_COLS.length ? `<td class="num edge"><strong>${fmtNum(diffV)}</strong></td>` : ''}
               <td class="ctr ${meta.cls}${M_COLS.length ? '' : ' edge'}">${meta.label}${r.as.length > 1 || r.bs.length > 1 ? `<br><button class="sm" data-expand="${idx}" aria-expanded="false">التفاصيل (${r.as.length} / ${r.bs.length})</button>` : ''}</td>
