@@ -4484,6 +4484,14 @@ function rebuildSides(){
   [0, 1].forEach(s => {
     const active = P[s].filter(p => !p.off);
     F[s] = active.length ? mergeSideParts(active) : null;
+    if(F[s] && inlineColumnMappingTouched[s]){
+      const mapped={};
+      INLINE_SEMANTIC_FIELDS.forEach(([key,label])=>{
+        const idx=F[s].names.findIndex(name=>normKey(name)===normKey(label));
+        if(idx>=0)mapped[key]=String(idx);
+      });
+      semanticColumnMap[s]=mapped;
+    }
   });
   renderPreFlight();
   updateStartButtons();
