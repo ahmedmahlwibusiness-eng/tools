@@ -1717,6 +1717,7 @@ let P = [[], []];
 let F = [null, null];
 let pairs = [];
 let semanticColumnMap = [null, null];
+let inlineColumnMappingTouched = [false, false];
 let results = [];
 let controlAudit = [];      // مطابقة_الرقابية audit log (both sides)
 let keySafetyWarnings = []; // Disabled key warnings per category
@@ -3108,6 +3109,7 @@ function applyInlineColumnRole(side,index,key){
   if(otherKey!==key&&String(semanticColumnMap[side][otherKey]??'')===String(index))semanticColumnMap[side][otherKey]='';
  });
  semanticColumnMap[side][key]=key===''?'':String(index);
+ inlineColumnMappingTouched[side]=true;
  if(F[0]&&F[1]){
   pairs=[];
   applySemanticColumnMapping({render:false});
@@ -4445,6 +4447,10 @@ function rebuildSides(){
   updateStartButtons();
   if(F[0] && F[1]){
     autoGuessMapping();
+    if(inlineColumnMappingTouched.some(Boolean)){
+      pairs=[];
+      applySemanticColumnMapping({render:false});
+    }
     applyDocType();
     renderMapping();
     markStale();
