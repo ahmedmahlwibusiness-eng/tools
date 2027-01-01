@@ -1592,8 +1592,8 @@ function autoLinkSemanticCounterpart(changedSide,key){
 }
 function getSemanticDisplayColumns(side){
  const m=semanticColumnMap[side]||{};
- const defs=[['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']];
- return defs.filter(([key])=>m[key]!==''&&m[key]!=null).map(([key,label])=>({key,label,index:Number(m[key])}));
+ return INLINE_SEMANTIC_FIELDS.filter(([key])=>m[key]!==''&&m[key]!=null)
+  .map(([key,label])=>({key,label,index:Number(m[key])}));
 }
 function applySemanticColumnMapping(opts={}){
  if(!F[0]||!F[1])return;
@@ -4191,21 +4191,23 @@ async function exportExcelReport(){
   // ---- الطرف الأول & الطرف الثاني ----
   const writeSrcSheet = (ws, sideIdx) => {
     const semanticExtras=getSemanticDisplayColumns(sideIdx);
-    const hdr=['الفئة المستنتجة','المستوى','المصدر','الصف',...F[sideIdx].names,...semanticExtras.map(x=>'معرّف: '+x.label)];
-    const rh=ws.addRow(hdr);rh.height=24;
+    const useSelected=semanticExtras.length>0;
+    const displayFields=useSelected?semanticExtras:F[sideIdx].names.map((name,index)=>({label:name,index,raw:true}));
+    const hdr=['الفئة المستنتجة','المستوى','الملف','الورقة','المصدر','صف المصدر',...displayFields.map(x=>x.label)];
+    const rh=ws.addRow(hdr);rh.height=28;
     rh.eachCell(c=>styleCell(c,{center:true,bold:true,color:'FFFFFFFF',fill:sideIdx===0?'FF1D5F8A':'FF6D3B7D'}));
-    semanticExtras.forEach((x,i)=>{const cell=rh.getCell(5+F[sideIdx].names.length+i);cell.fill=fill('FF075985');cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};});
+    displayFields.forEach((x,i)=>{const cell=rh.getCell(7+i);cell.fill=fill(useSelected?'FF075985':(sideIdx===0?'FF1D5F8A':'FF6D3B7D'));cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};});
     F[sideIdx].data.forEach((d,idx)=>{
-      const row=ws.addRow([d._cat||'',d._level||'',rowSourceDisplay(d),d.line,...d.r.map(showVal),...semanticExtras.map(x=>showVal(d.r[x.index]??''))]);
-      row.eachCell({includeEmpty:true},(c,ci)=>{
-        const sourceCol=ci>=5&&ci<5+F[sideIdx].names.length?F[sideIdx].cols[ci-5]:null;
-        const isNum=sourceCol?.type==='num';
-        const isDerived=ci>=5+F[sideIdx].names.length;
-        styleCell(c,{center:[2,4].includes(ci),fmt:isNum?NUM_FMT:undefined,fill:isDerived?'FFE0F2FE':(idx%2?'FFF7F9FC':undefined)});
+      const values=displayFields.map(x=>showVal(d.r[x.index]??''));
+      const row=ws.addRow([d._cat||'',d._level||'',d.file||'',d.sheet||'',rowSourceDisplay(d),d.line,...values]);
+      row.eachCell({includeEmpty:true},(cell,ci)=>{
+        const field=ci>=7?displayFields[ci-7]:null;
+        const sourceCol=field&&!field.raw?F[sideIdx].cols[field.index]:field?.raw?F[sideIdx].cols[field.index]:null;
+        styleCell(cell,{center:[2,4,6].includes(ci),fmt:sourceCol?.type==='num'?NUM_FMT:undefined,fill:idx%2?'FFF7F9FC':undefined});
       });
     });
     ws.autoFilter=`A1:${ws.getColumn(hdr.length).letter}${F[sideIdx].data.length+1}`;
-    ws.columns=hdr.map((_,i)=>({width:i<3?22:i===3?8:20}));
+    ws.columns=hdr.map((_,i)=>({width:i<2?20:i===2?30:i===3?20:i===4?26:i===5?10:22}));
   };
   writeSrcSheet(wsOld, 0);
   writeSrcSheet(wsNew, 1);
