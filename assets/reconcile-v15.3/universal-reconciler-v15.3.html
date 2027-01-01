@@ -3131,6 +3131,13 @@ function buildUnifiedSemanticPreview(side){
  });
  return rows;
 }
+function renderUnifiedSemanticPreview(side){
+ const rows=buildUnifiedSemanticPreview(side);
+ const keys=SOURCE_SEMANTIC_FIELDS.filter(([key])=>P[side].some(part=>sourceSemanticProfile(part)[key]!==''));
+ if(!rows.length||!keys.length)return '';
+ const body=rows.slice(0,8).map(row=>'<tr><td>'+esc(row.source)+'</td><td>'+esc(row.sheet)+'</td><td>'+esc(row.line)+'</td>'+keys.map(([key])=>'<td>'+esc(row[key]??'')+'</td>').join('')+'</tr>').join('');
+ return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>معاينة الكشف الدلالي الموحد للطرف</strong><span class="pill teal">'+rows.length.toLocaleString('en-US')+' صف</span></div><div class="meta">معاينة مستقلة لا تُرسل إلى محرك المطابقة. يظهر أول 8 صفوف مع بيانات المصدر.</div><div class="source-semantic-preview"><table><thead><tr><th>الملف</th><th>الورقة</th><th>رقم الصف</th>'+keys.map(([,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
+}
 function renderPreFlight(){
   [0, 1].forEach(side => {
     const box = $('i' + side);
@@ -3158,6 +3165,7 @@ function renderPreFlight(){
         <label class="meta">صف العناوين: <input type="number" min="1" max="50" value="${p.headerRow}" data-sh-hdr="${side}:${idx}"></label>
       </div>`).join('');
     const semanticEditors = P[side].map((p,idx)=>renderSourceSemanticEditor(p,side,idx)).join('');
+    const unifiedSemanticPreview = renderUnifiedSemanticPreview(side);
 
 
     // Live preview of detected Master vs Analytical & Semantic Categories before starting!
@@ -3180,7 +3188,7 @@ function renderPreFlight(){
     }
     const guessHtml = F[side]?.guessed?.length
       ? `<div class="sheet-item"><span class="pill warn">دمج أعمدة بالتخمين:</span> ${F[side].guessed.map(esc).join(' • ')}</div>` : '';
-    box.innerHTML = scopeSummary + html + semanticEditors + guessHtml + prevHtml;
+    box.innerHTML = scopeSummary + html + semanticEditors + unifiedSemanticPreview + guessHtml + prevHtml;
   });
 
   document.querySelectorAll('[data-source-semantic]').forEach(el=>{
