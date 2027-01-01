@@ -3106,6 +3106,7 @@ function applyInlineColumnRole(side,index,key){
  });
  semanticColumnMap[side][key]=key===''?'':String(index);
  if(F[0]&&F[1]){
+  pairs=[];
   applySemanticColumnMapping({render:false});
   renderPreFlight();
   renderMapping();
