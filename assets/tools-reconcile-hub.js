@@ -130,8 +130,8 @@
     mapperFrame.loading = 'lazy';
     mapperFrame.style.cssText = 'display:block;width:100%;height:1100px;min-height:780px;border:0;background:#f3f6fb;';
     mapperPanel.appendChild(mapperFrame);
-    shell.insertBefore(mapperBar, panel);
-    shell.insertBefore(mapperPanel, panel);
+    shell.appendChild(mapperBar);
+    shell.appendChild(mapperPanel);
     mapperOpen.addEventListener('click', function () {
       mapperPanel.style.display = 'block';
       panel.style.display = 'none';
