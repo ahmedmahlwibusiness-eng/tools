@@ -50,10 +50,10 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /buildUnifiedSemanticPreview/);
   assert.match(source, /renderUnifiedSemanticPreview/);
   assert.match(source, /معاينة الكشف الدلالي الموحد للطرف/);
-  assert.match(source, /renderSourceSemanticEditor\(side\)/);
+  assert.match(source, /renderSourceSemanticEditor\\(\\)/);
   assert.match(source, /data-source-semantic-sheet/);
   assert.match(source, /filter\(x=>!x\.part\.off\)/);
-  assert.match(source, /const semanticEditors = renderSourceSemanticEditor\(side\)/);
+  assert.match(source, /const semanticEditors = side===0 \\? renderSourceSemanticEditor\\(\\) : ''/);
   assert.doesNotMatch(source, /تعريف أنواع الأعمدة بعد رفع الملفات/);
   assert.doesNotMatch(source, /\$\('btnApplySemantic'\)/);
   assert.match(source, /تعريف أعمدة هذه الورقة يدوياً/);
