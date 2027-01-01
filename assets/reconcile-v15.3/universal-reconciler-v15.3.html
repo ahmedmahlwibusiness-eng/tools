@@ -3844,8 +3844,8 @@ function renderOutput(){
             <th rowspan="2">تحديد / م</th>
             <th rowspan="2">الفئة</th>
             <th rowspan="2">العملة</th>
-            <th colspan="${M_COLS.length ? 3 : 2}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
-            <th colspan="${M_COLS.length ? 3 : 2}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
+            <th colspan="${1+(visibleSemanticCols(0).length||1)+(M_COLS.length?1:0)}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
+            <th colspan="${1+(visibleSemanticCols(1).length||1)+(M_COLS.length?1:0)}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
             <th colspan="${M_COLS.length ? 5 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
           </tr>
           <tr>
@@ -3883,7 +3883,7 @@ function renderOutput(){
               <td class="ctr"><small>${esc(r.rule)}${r.conf ? ` (${r.conf}%)` : ''}</small></td>
               <td><span class="note-edit" data-edit-note="${esc(r.gKey)}" title="اضغط لتعديل ملاحظة المراجع">${esc(r.customNote || r.why || 'إضافة ملاحظة...')}</span></td>
               <td class="ctr">${(r.as.length && r.bs.length) ? `<button class="sm danger" data-unlink="${esc(r.gKey)}">فك</button>` : ''}</td>
-            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${M_COLS.length ? 14 : 11}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
+            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${12+(visibleSemanticCols(0).length||1)+(visibleSemanticCols(1).length||1)-(M_COLS.length?0:2)}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
           }).join('')}
         </tbody>
       </table>
