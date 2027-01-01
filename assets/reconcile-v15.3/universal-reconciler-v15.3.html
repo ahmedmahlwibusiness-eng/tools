@@ -780,8 +780,10 @@ table{border-collapse:collapse;width:100%;font-size:.84rem}
 th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:right;vertical-align:top}
 /* Reconciliation result grid: preserve readable column widths and scroll horizontally instead of crushing cells. */
 .reconciliation-results-scroll{overflow-x:auto;overflow-y:auto;overscroll-behavior-inline:contain;scrollbar-gutter:stable}
-table.reconciliation-results{width:max-content;min-width:1680px;table-layout:fixed;font-size:.82rem}
-.reconciliation-results th,.reconciliation-results td{box-sizing:border-box;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.55;padding:10px 9px}
+table.reconciliation-results{width:max-content;min-width:100%;table-layout:fixed;font-size:.82rem}
+.reconciliation-results th,.reconciliation-results td{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.5;padding:9px 8px;max-width:240px}
+.reconciliation-results th{overflow-wrap:normal}
+.reconciliation-results td.s0,.reconciliation-results td.s1{overflow-wrap:anywhere}
 .reconciliation-results th{vertical-align:middle}
 .reconciliation-results td.num{white-space:nowrap;overflow-wrap:normal}
 .reconciliation-results td:first-child{min-width:68px}
@@ -3896,6 +3898,9 @@ function renderOutput(){
 
     <div class="scroll reconciliation-results-scroll">
       <table class="reconciliation-results">
+        <colgroup>
+          ${[68,130,100,170,...visibleSemanticCols(0).map(()=>155),...(M_COLS.length?[130]:[]),170,...visibleSemanticCols(1).map(()=>155),...(M_COLS.length?[120]:[]),150,140,240,72].map(w=>`<col style="width:${w}px">`).join('')}
+        </colgroup>
         <thead>
           <tr>
             <th rowspan="2">تحديد / م</th>
