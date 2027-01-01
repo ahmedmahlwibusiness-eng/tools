@@ -1570,7 +1570,7 @@ const SEMANTIC_COLUMN_DEFS = [
 ];
 function guessSemanticColumnMap(sideIdx){
  const cols=F[sideIdx]?F[sideIdx].cols:[];const pick=re=>{const c=cols.find(x=>re.test(x.name));return c?c.i:'';};
- const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i),reference:pick(/مرجع|reference|voucher|document.?no/i)};
+ const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i),balance:pick(/رصيد|مبلغ|amount|balance|net/i),reference:pick(/مرجع|reference|voucher|document.?no/i)};
  if(m.mainCode!==''&&m.mainCode===m.analyticCode)m.analyticCode='';if(m.mainName!==''&&m.mainName===m.analyticName)m.analyticName='';return m;
 }
 function ensureSemanticNetColumn(sideIdx){
@@ -1597,18 +1597,28 @@ function getSemanticDisplayColumns(side){
 }
 function applySemanticColumnMapping(opts={}){
  if(!F[0]||!F[1])return;
+ if(!semanticColumnMap[0])semanticColumnMap[0]=guessSemanticColumnMap(0);
+ if(!semanticColumnMap[1])semanticColumnMap[1]=guessSemanticColumnMap(1);
+ const valid=(side,key)=>{
+  const raw=semanticColumnMap[side]?.[key];
+  if(raw===''||raw==null)return -1;
+  const n=Number(raw);
+  return Number.isInteger(n)&&n>=0&&n<F[side].names.length?n:-1;
+ };
  const na=ensureSemanticNetColumn(0),nb=ensureSemanticNetColumn(1),out=[];
- const add=(role,key,label)=>{const a=semanticColumnMap[0][key],b=semanticColumnMap[1][key];if(a!==''&&b!==''&&a!=null&&b!=null)out.push({role,a:Number(a),b:Number(b),semanticGenerated:true,semanticLabel:label});};
+ const add=(role,key,label)=>{
+  const a=valid(0,key),b=valid(1,key);
+  if(a>=0&&b>=0)out.push({role,a,b,semanticGenerated:true,semanticLabel:label});
+ };
  add('key','mainCode','رقم الحساب الرئيسي');add('key','analyticCode','رقم الحساب التحليلي');
  add('name','mainName','اسم الحساب الرئيسي');add('name','analyticName','اسم الحساب التحليلي');
  add('partition','currency','العملة');add('partition','branch','الفرع / الوحدة');add('date','date','التاريخ');add('key','reference','المرجع');
- const ba=semanticColumnMap[0].balance,bb=semanticColumnMap[1].balance;
+ const ba=valid(0,'balance'),bb=valid(1,'balance');
  if(na>=0&&nb>=0)out.push({role:'amount',a:na,b:nb,semanticGenerated:true,semanticLabel:'صافي المدين − الدائن'});
- else if(ba!==''&&ba!=null&&bb!==''&&bb!=null)out.push({role:'amount',a:Number(ba),b:Number(bb),semanticGenerated:true,semanticLabel:'الرصيد / المبلغ'});
- // Keep manually added mappings, while refreshing only the generated semantic links.
+ else if(ba>=0&&bb>=0)out.push({role:'amount',a:ba,b:bb,semanticGenerated:true,semanticLabel:'الرصيد / المبلغ'});
  pairs=[...pairs.filter(p=>!p.semanticGenerated),...out];
  applyDocType();
- if(opts.render!==false) renderMapping();
+ if(opts.render!==false)renderMapping();
  markStale();
 }
 function buildRowClassifier(sideIdx){
@@ -3095,11 +3105,12 @@ function getSourceScopeStats(side){
 const INLINE_SEMANTIC_FIELDS = [
  ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],
  ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],
- ['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']
+ ['debit','مدين'],['credit','دائن'],['balance','الرصيد / المبلغ'],
+ ['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
 ];
 function renderInlineColumnPreview(side){
  const source=F[side];
- if(!source)return '';
+ if(!source||!Array.isArray(source.names)||!Array.isArray(source.data))return '';
  if(!semanticColumnMap[side])semanticColumnMap[side]=guessSemanticColumnMap(side);
  const mapping=semanticColumnMap[side]||{};
  const data=source.data.slice(0,8);
@@ -3113,20 +3124,25 @@ function renderInlineColumnPreview(side){
  return '<section class="source-semantic-card inline-column-mapper"><div class="source-semantic-head"><strong>معاينة الملف وتحديد الأعمدة والربط المباشر — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><span class="pill info">'+count+' حقول مربوطة</span></div><div class="meta">هذه معاينة للكشف الموحّد من جميع الشيتات المحددة بعلامة الصح فقط. اختر وظيفة كل عمود من القائمة الموجودة أسفل عنوانه؛ وسيُنشأ الربط مع الطرف الآخر تلقائياً عند تحديد العمود المقابل.</div><div class="source-semantic-preview"><table class="semantic-preview"><thead><tr><th class="preview-meta">مصدر السجل / الشيت / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات فقط. تبقى بقية السجلات ضمن المطابقة، ولا يتم تعديل بيانات المصدر.</div></section>';
 }
 function applyInlineColumnRole(side,index,key){
+ if(!F[side]||!Array.isArray(F[side].names)||!Array.isArray(F[side].data))return;
  if(!semanticColumnMap[side])semanticColumnMap[side]=guessSemanticColumnMap(side);
+ if(!semanticColumnMap[1-side])semanticColumnMap[1-side]=F[1-side]?guessSemanticColumnMap(1-side):{};
+ const columnIndex=Number(index);
+ if(!Number.isInteger(columnIndex)||columnIndex<0||columnIndex>=F[side].names.length)return;
+ if(key!==''&&!INLINE_SEMANTIC_FIELDS.some(([field])=>field===key))return;
  INLINE_SEMANTIC_FIELDS.forEach(([otherKey])=>{
-  if(otherKey!==key&&String(semanticColumnMap[side][otherKey]??'')===String(index))semanticColumnMap[side][otherKey]='';
+  if(otherKey!==key&&String(semanticColumnMap[side][otherKey]??'')===String(columnIndex))semanticColumnMap[side][otherKey]='';
  });
- semanticColumnMap[side][key]=key===''?'':String(index);
+ if(key===''){
+  INLINE_SEMANTIC_FIELDS.forEach(([field])=>{if(String(semanticColumnMap[side][field]??'')===String(columnIndex))semanticColumnMap[side][field]='';});
+ }else semanticColumnMap[side][key]=String(columnIndex);
  inlineColumnMappingTouched[side]=true;
  if(F[0]&&F[1]){
-  pairs=[];
+  pairs=pairs.filter(p=>!p.semanticGenerated);
   applySemanticColumnMapping({render:false});
   renderPreFlight();
   renderMapping();
- }else{
-  renderPreFlight();
- }
+ }else renderPreFlight();
 }
 
 function renderPreFlight(){
