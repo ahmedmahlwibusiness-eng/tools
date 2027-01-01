@@ -11,8 +11,7 @@
 </head>
 <body class="overtime-beta-page">
   <div id="chrome"></div>
-  <div id="ot-beta-access" class="wrap" data-tool="overtime"></div>
-  <main class="wrap ot-beta-shell" hidden>
+  <main class="wrap ot-beta-shell">
     <div class="ot-beta-breadcrumb">مركز الأدوات <span>←</span> إدارة الأعمال والموازنات <span>←</span> الأجر الإضافي</div>
 
     <section class="ot-beta-hero">
@@ -162,12 +161,6 @@
   <script src="assets/config.js?v=10"></script>
   <script src="assets/core.js?v=93"></script>
   <script src="assets/overtime-beta-preview.js?v=1"></script>
-  <script>
-    TG.init();
-    TG.gate(document.getElementById("ot-beta-access"), function(node) {
-      document.querySelector(".ot-beta-shell").hidden = false;
-      node.remove();
-    });
-  </script>
+  <script>TG.init()</script>
 </body>
 </html>
