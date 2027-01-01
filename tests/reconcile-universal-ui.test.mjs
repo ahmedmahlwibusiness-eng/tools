@@ -51,6 +51,11 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /semantic-preview-wrap/);
   assert.match(source, /معاينة فعلية من الملف/);
   assert.match(source, /syncSemanticPreview/);
+  assert.match(source, /autoLinkSemanticCounterpart/);
+  assert.match(source, /getSemanticDisplayColumns/);
+  assert.match(source, /semantic-derived-head/);
+  assert.match(source, /معرّف: /);
+  assert.match(source, /semanticExtras\.map/);
   assert.match(source, /data-preview-col/);
   assert.match(source, /appendFormalFooter/);
   assert.doesNotMatch(source, /max-height:\s*66vh/, 'avoid vh height feedback inside auto-sized iframe');
