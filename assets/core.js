@@ -506,7 +506,7 @@ var AI_TOOL_ICONS={ai_workspace:'🤖',ai_assistant:'💬',ai_writer:'✍️',ai
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
- {id:'ai_workspace',t:'المساعد الذكي',u:'ai-chat.html',d:'مساعد واحد للمحادثة والكتابة والتقارير والترجمة والتلخيص والتدقيق والتحليل والتطوير المهني.'},
+ {id:'ai_workspace',t:'المساعد الذكي',u:'ai-chat.html',d:'رابط مباشر إلى Google Gemini الرسمي للمحادثة والكتابة والترجمة والتلخيص والتحليل.'},
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
  {id:'rec',t:'مطابقة الحسابات',u:'reconcile.html',d:'قارن الأرصدة الافتتاحية والحسابات العامة والمطابقة الشاملة مع تتبع الفروقات والتقارير.'},
@@ -524,14 +524,9 @@ var TOOLS=[
 
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
 var TOOL_GROUPS=[
- {id:'ai',title:'الذكاء الاصطناعي',description:'مساعد موحد للمحادثة والكتابة والتحليل والتعلم.',icon:'sparkles',ids:['ai_workspace']},
- {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
- {id:'accounts',title:'المحاسبة والدليل',description:'أنشئ شجرة دليل الحسابات وحدد أنواع الحسابات وعلاقاتها بحرية.',icon:'calculator',ids:['account_tree']},
- {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
- {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']},
- {id:'documents',title:'النماذج والمستندات',description:'نماذج موحدة للإجراءات الإدارية والتشغيلية والمالية.',icon:'files',ids:['forms_center']},
- {id:'management',title:'الإدارة والمتابعة',description:'الأهداف والتكليفات ومتابعة أداء الموظفين والإدارات.',icon:'clipboard-list',ids:['team_tasks','employee_goals','employee_custody']},
- {id:'learning',title:'التعلم والتطوير المهني',description:'طوّر مهاراتك وافهم بيئة المصنع واختبر تقدمك.',icon:'book-open',ids:['employee_academy']}
+ {id:'core_accounting',title:'الأساسيات اليومية — المحاسبة والعمليات',description:'أدوات العمل المالي والتشغيلي اليومي: المطابقة، استخراج الجداول، الدليل، الموازنة، المذكرات، العهد والأجر الإضافي.',icon:'calculator',ids:['rec','pdf','ocr','account_tree','budget','transfer_memos','employee_custody','overtime']},
+ {id:'team_docs',title:'الأدوات المساندة — الفريق والتطوير والمستندات',description:'متابعة التكليفات والأهداف، النماذج الموحدة، التدريب، الشهادات، والتخطيط البصري.',icon:'briefcase-business',ids:['team_tasks','employee_goals','forms_center','employee_academy','certificates','whiteboard']},
+ {id:'ai_assistant',title:'الذكاء الاصطناعي والوصول الخارجي',description:'فتح Google Gemini الرسمي مباشرة في صفحة مستقلة دون مسارات تحويل داخلية متكررة.',icon:'sparkles',ids:['ai_workspace']}
 ];
 
 /* ---------- صلاحيات الأدوات (من Cloudflare Worker؛ permissions.js ملف قديم غير معتمد) ---------- */

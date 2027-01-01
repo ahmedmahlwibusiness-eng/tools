@@ -79,7 +79,7 @@
     }
     return out;
   }
-  function validate(accounts) {
+  function validate(accounts, options) {
     var list = Array.isArray(accounts) ? accounts : [];
     var errors = [], warnings = [], ids = new Set(), codes = new Map(), byId = indexById(list);
     list.forEach(function (account) {
@@ -106,6 +106,39 @@
         }
         visited.add(cursor.id);
         cursor = byId.get(cursor.parentId);
+      }
+    });
+    // Accounting hierarchy & consistency warnings (non-fatal)
+    var mode = (options && options.mode) ? String(options.mode) : "accounts";
+    var childCount = new Map();
+    list.forEach(function (account) {
+      if (account && account.parentId && byId.has(account.parentId)) {
+        childCount.set(account.parentId, (childCount.get(account.parentId) || 0) + 1);
+      }
+    });
+    list.forEach(function (account) {
+      if (!account || typeof account !== "object") return;
+      var accCode = text(account.code, 40);
+      var count = childCount.get(account.id) || 0;
+      if (account.accountType === "فرعي" && count > 0) {
+        warnings.push({ id: account.id, field: "accountType", message: "الحساب «" + accCode + "» فرعي لكنه يحتوي على " + count + " تفريع." });
+      } else if (account.accountType === "رئيسي" && count === 0) {
+        warnings.push({ id: account.id, field: "accountType", message: "الحساب الرئيسي «" + accCode + "» لا يحتوي على أي تفريعات." });
+      }
+      if (account.parentId && byId.has(account.parentId)) {
+        var parent = byId.get(account.parentId);
+        var pCode = text(parent.code, 40);
+        if (mode !== "org_structure" && /^\d+$/.test(accCode) && /^\d+$/.test(pCode) && !accCode.startsWith(pCode)) {
+          warnings.push({ id: account.id, field: "code", message: "بادئة الرمز «" + accCode + "» لا تطابق رمز الأب «" + pCode + "»." });
+        }
+        if (mode === "accounts") {
+          if (account.nature && account.nature !== "none" && parent.nature && parent.nature !== "none" && account.nature !== parent.nature) {
+            warnings.push({ id: account.id, field: "nature", message: "طبيعة الحساب «" + accCode + "» تخالف طبيعة الأب «" + pCode + "»." });
+          }
+          if (account.reportType && account.reportType !== "all" && parent.reportType && parent.reportType !== "all" && account.reportType !== parent.reportType) {
+            warnings.push({ id: account.id, field: "reportType", message: "نوع التقرير للحساب «" + accCode + "» يخالف نوع تقرير الأب «" + pCode + "»." });
+          }
+        }
       }
     });
     return { valid: errors.length === 0, errors: errors, warnings: warnings };
@@ -243,6 +276,155 @@
     };
   }
 
+  function suggestNextCode(accounts, parentId) {
+    var list = Array.isArray(accounts) ? accounts : [];
+    var pid = text(parentId, 100);
+    var byId = indexById(list);
+    var siblings = list.filter(function (a) { return (a.parentId || "") === pid; });
+    var parent = pid ? byId.get(pid) : null;
+    var pCode = parent ? text(parent.code, 40) : "";
+    if (!siblings.length) {
+      if (!pCode) return "1";
+      return /^\d+$/.test(pCode) ? pCode + "01" : pCode + "-01";
+    }
+    var numericSibs = siblings
+      .map(function (a) { return text(a.code, 40); })
+      .filter(function (c) { return /^\d+$/.test(c); });
+    if (numericSibs.length) {
+      numericSibs.sort(compareCode);
+      var last = numericSibs[numericSibs.length - 1];
+      var nextVal = BigInt(last) + 1n;
+      var padded = String(nextVal);
+      if (padded.length < last.length) padded = padded.padStart(last.length, "0");
+      return padded;
+    }
+    return (pCode ? pCode + "-" : "") + String(siblings.length + 1).padStart(2, "0");
+  }
+
+  function makeTpl(items) {
+    var codeToId = {};
+    return items.map(function (it, idx) {
+      var aid = "tpl_" + (idx + 1) + "_" + it.code;
+      codeToId[it.code] = aid;
+      return normalizeAccount({
+        id: aid,
+        code: it.code,
+        name: it.name,
+        nameEn: it.nameEn || "",
+        parentId: it.parent ? (codeToId[it.parent] || "") : "",
+        accountType: it.type,
+        nature: it.nature || "none",
+        reportType: it.report || "all",
+        classification: it.cls || "other"
+      });
+    });
+  }
+
+  var STARTER_TEMPLATES = {
+    commercial: {
+      label: "دليل تجاري مبسط",
+      accounts: makeTpl([
+        { code: "1", name: "الأصول", nameEn: "Assets", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "11", name: "الأصول المتداولة", nameEn: "Current Assets", parent: "1", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "1101", name: "الصندوق والبنوك", nameEn: "Cash & Banks", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1102", name: "العملاء والذمم المدينة", nameEn: "Receivables", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1103", name: "مخزون البضاعة", nameEn: "Inventory", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "2", name: "الخصوم", nameEn: "Liabilities", type: "رئيسي", nature: "credit", report: "balance_sheet" },
+        { code: "21", name: "الموردون والذمم الدائنة", nameEn: "Payables", parent: "2", type: "فرعي", nature: "credit", report: "balance_sheet" },
+        { code: "3", name: "حقوق الملكية", nameEn: "Equity", type: "رئيسي", nature: "credit", report: "balance_sheet" },
+        { code: "31", name: "رأس المال", nameEn: "Capital", parent: "3", type: "فرعي", nature: "credit", report: "balance_sheet" },
+        { code: "4", name: "الإيرادات", nameEn: "Revenues", type: "رئيسي", nature: "credit", report: "income_statement" },
+        { code: "41", name: "إيرادات المبيعات", nameEn: "Sales Revenue", parent: "4", type: "فرعي", nature: "credit", report: "income_statement" },
+        { code: "5", name: "المصروفات", nameEn: "Expenses", type: "رئيسي", nature: "debit", report: "income_statement" },
+        { code: "51", name: "تكلفة المبيعات", nameEn: "COGS", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" },
+        { code: "52", name: "المصروفات التشغيلية", nameEn: "Operating Expenses", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" }
+      ])
+    },
+    industrial: {
+      label: "دليل صناعي مبسط",
+      accounts: makeTpl([
+        { code: "1", name: "الأصول", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "11", name: "الأصول المتداولة", parent: "1", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "1101", name: "النقدية بالصندوق والبنك", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1102", name: "مخزون المواد الخام", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1103", name: "الإنتاج تحت التشغيل", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1104", name: "المنتجات تامة الصنع", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "12", name: "الأصول الثابتة", parent: "1", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "1201", name: "الآلات والمعدات الصناعية", parent: "12", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "2", name: "الخصوم", type: "رئيسي", nature: "credit", report: "balance_sheet" },
+        { code: "21", name: "موردو المواد الخام", parent: "2", type: "فرعي", nature: "credit", report: "balance_sheet" },
+        { code: "4", name: "الإيرادات", type: "رئيسي", nature: "credit", report: "income_statement" },
+        { code: "41", name: "مبيعات المنتجات المصنعة", parent: "4", type: "فرعي", nature: "credit", report: "income_statement" },
+        { code: "5", name: "التكاليف والمصروفات", type: "رئيسي", nature: "debit", report: "income_statement" },
+        { code: "51", name: "تكاليف التصنيع المباشرة", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" },
+        { code: "52", name: "الأجور والعمل الإضافي", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" }
+      ])
+    },
+    service: {
+      label: "دليل خدمي مبسط",
+      accounts: makeTpl([
+        { code: "1", name: "الأصول", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "11", name: "النقدية والذمم", parent: "1", type: "رئيسي", nature: "debit", report: "balance_sheet" },
+        { code: "1101", name: "الحسابات البنكية", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "1102", name: "ذمم العملاء", parent: "11", type: "فرعي", nature: "debit", report: "balance_sheet" },
+        { code: "2", name: "الخصوم", type: "رئيسي", nature: "credit", report: "balance_sheet" },
+        { code: "21", name: "مصروفات مستحقة وموردون", parent: "2", type: "فرعي", nature: "credit", report: "balance_sheet" },
+        { code: "3", name: "حقوق الملكية", type: "رئيسي", nature: "credit", report: "balance_sheet" },
+        { code: "31", name: "رأس المال والأرباح المبقاة", parent: "3", type: "فرعي", nature: "credit", report: "balance_sheet" },
+        { code: "4", name: "إيرادات الخدمات", type: "رئيسي", nature: "credit", report: "income_statement" },
+        { code: "41", name: "أتعاب وعقود خدمات", parent: "4", type: "فرعي", nature: "credit", report: "income_statement" },
+        { code: "5", name: "المصروفات العمومية", type: "رئيسي", nature: "debit", report: "income_statement" },
+        { code: "51", name: "رواتب وأجور", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" },
+        { code: "52", name: "إيجارات ومرافق", parent: "5", type: "فرعي", nature: "debit", report: "income_statement" }
+      ])
+    }
+  };
+
+  function preExportAudit(accounts, mode) {
+    var list = Array.isArray(accounts) ? accounts : [];
+    var validation = validate(list, { mode: mode || "accounts" });
+    var mainCount = 0, subCount = 0, missingNature = 0, missingReportType = 0;
+    list.forEach(function (a) {
+      if (!a) return;
+      if (a.accountType === "رئيسي") mainCount += 1;
+      else subCount += 1;
+      if (!a.nature || a.nature === "none") missingNature += 1;
+      if (!a.reportType || a.reportType === "all") missingReportType += 1;
+    });
+    return {
+      total: list.length,
+      mainCount: mainCount,
+      subCount: subCount,
+      missingNature: missingNature,
+      missingReportType: missingReportType,
+      errors: validation.errors.length,
+      warnings: validation.warnings.length,
+      valid: validation.valid
+    };
+  }
+
+  function onyxProExport(accounts) {
+    var list = sorted(accounts), byId = indexById(list);
+    var headers = [
+      "رقم الحساب", "اسم الحساب عربي", "اسم الحساب إنجليزي",
+      "الحساب الأب", "المستوى", "نوع الحساب (1=رئيسي، 2=فرعي)",
+      "طبيعة الحساب", "نوع التقرير الختامي"
+    ];
+    var rows = list.map(function (a) {
+      return [
+        a.code,
+        a.name,
+        a.nameEn || "",
+        parentCode(a, byId),
+        levelOf(a, byId),
+        a.accountType === "رئيسي" ? 1 : 2,
+        a.nature === "debit" ? "مدين" : (a.nature === "credit" ? "دائن" : "غير محدد"),
+        a.reportType === "balance_sheet" ? "الميزانية" : (a.reportType === "income_statement" ? "قائمة الدخل" : "الكل")
+      ];
+    });
+    return { headers: headers, rows: rows };
+  }
+
   root.AccountTreeModel = {
     normalizeAccount: normalizeAccount,
     sorted: sorted,
@@ -254,6 +436,10 @@
     exportRows: exportRows,
     detailRows: detailRows,
     compareCode: compareCode,
-    organizationLayout: organizationLayout
+    organizationLayout: organizationLayout,
+    suggestNextCode: suggestNextCode,
+    starterTemplates: STARTER_TEMPLATES,
+    preExportAudit: preExportAudit,
+    onyxProExport: onyxProExport
   };
 })(typeof window !== "undefined" ? window : globalThis);

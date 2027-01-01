@@ -396,3 +396,9 @@
   .budget-tab{flex:1;padding:.62rem .38rem;font-size:.76rem}
 }
 .budget-overview-reports[hidden],#budget-overview-reports[hidden]{display:none!important}
+.budget-approval-details>summary{display:flex;align-items:center;gap:.65rem;cursor:pointer;list-style:none;padding:.2rem 0;font-size:.98rem}
+.budget-approval-details>summary::-webkit-details-marker{display:none}
+.budget-approval-details[open]>summary{margin-bottom:.75rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.budget-quick-bar{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding:.75rem .9rem;margin:.6rem 0 .8rem;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--card) 94%,var(--c1) 6%)}
+.budget-percent-group{display:inline-flex;align-items:center;gap:.4rem}
+.budget-percent-group input{width:6.2rem;min-height:2.35rem;padding:.35rem .55rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}

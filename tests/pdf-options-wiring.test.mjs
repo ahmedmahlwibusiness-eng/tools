@@ -72,7 +72,7 @@ test("the sheet date parser uses namespaced helpers rather than shared globals",
 test("the published PDF page loads fresh converter, bridge and worker versions", () => {
   assert.ok(htmlSource.includes("assets/tools.js?v=32"));
   assert.ok(htmlSource.includes("assets/pdf-smart-adapter.js?v=2"));
-  assert.ok(htmlSource.includes("assets/pdf-python.js?v=8"));
-  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=8'));
+  assert.ok(htmlSource.includes("assets/pdf-python.js?v=9"));
+  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=9'));
   assert.ok(bridgeSource.includes("extractSmartPdf:"));
 });

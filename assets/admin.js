@@ -1,5 +1,145 @@
 (function(){
 'use strict';
+function openConfirmDialog(opts){
+ opts=opts||{};
+ return new Promise(function(resolve){
+  var settled=false;
+  var finish=function(val){if(settled)return;settled=true;dialog.close();dialog.remove();resolve(val)};
+  var dialog=document.createElement('dialog');
+  dialog.className='admin-dialog'+(opts.danger?' is-danger':'');
+  dialog.setAttribute('dir','rtl');
+  var form=document.createElement('form');
+  form.className='admin-dialog-card';
+  form.noValidate=true;
+  var head=document.createElement('div');
+  head.className='admin-dialog-head';
+  if(opts.danger){
+   var badge=document.createElement('span');
+   badge.className='admin-dialog-badge';
+   badge.textContent='إجراء حساس';
+   head.appendChild(badge);
+  }
+  var title=document.createElement('h3');
+  title.textContent=opts.title||'تأكيد الإجراء';
+  head.appendChild(title);
+  form.appendChild(head);
+  if(opts.message){
+   var body=document.createElement('p');
+   body.className='admin-dialog-message';
+   body.textContent=String(opts.message);
+   form.appendChild(body);
+  }
+  var actions=document.createElement('div');
+  actions.className='admin-dialog-actions';
+  var okBtn=document.createElement('button');
+  okBtn.type='submit';
+  okBtn.className='btn '+(opts.danger?'admin-btn-danger':'primary');
+  okBtn.textContent=opts.confirmText||'تأكيد';
+  var cancelBtn=document.createElement('button');
+  cancelBtn.type='button';
+  cancelBtn.className='btn';
+  cancelBtn.textContent=opts.cancelText||'إلغاء';
+  cancelBtn.addEventListener('click',function(){finish(false)});
+  actions.appendChild(okBtn);
+  actions.appendChild(cancelBtn);
+  form.appendChild(actions);
+  form.addEventListener('submit',function(e){e.preventDefault();finish(true)});
+  dialog.addEventListener('cancel',function(e){e.preventDefault();finish(false)});
+  dialog.addEventListener('close',function(){if(!settled){settled=true;dialog.remove();resolve(false)}});
+  dialog.appendChild(form);
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  okBtn.focus();
+ });
+}
+function openPromptDialog(opts){
+ opts=opts||{};
+ return new Promise(function(resolve){
+  var settled=false;
+  var finish=function(val){if(settled)return;settled=true;dialog.close();dialog.remove();resolve(val)};
+  var dialog=document.createElement('dialog');
+  dialog.className='admin-dialog'+(opts.danger?' is-danger':'');
+  dialog.setAttribute('dir','rtl');
+  var form=document.createElement('form');
+  form.className='admin-dialog-card';
+  form.noValidate=true;
+  var head=document.createElement('div');
+  head.className='admin-dialog-head';
+  if(opts.danger){
+   var badge=document.createElement('span');
+   badge.className='admin-dialog-badge';
+   badge.textContent='تأكيد مطلوب';
+   head.appendChild(badge);
+  }
+  var title=document.createElement('h3');
+  title.textContent=opts.title||'إدخال مطلوب';
+  head.appendChild(title);
+  form.appendChild(head);
+  if(opts.message){
+   var body=document.createElement('p');
+   body.className='admin-dialog-message';
+   body.textContent=String(opts.message);
+   form.appendChild(body);
+  }
+  var err=document.createElement('p');
+  err.className='admin-dialog-error';
+  err.setAttribute('role','alert');
+  err.hidden=true;
+  form.appendChild(err);
+  var field=document.createElement('label');
+  field.className='admin-field';
+  var labelText=document.createElement('span');
+  labelText.textContent=opts.label||'السبب أو النص المطلوب';
+  field.appendChild(labelText);
+  var input=opts.multiline?document.createElement('textarea'):document.createElement('input');
+  if(opts.multiline)input.rows=3;else input.type='text';
+  input.placeholder=opts.placeholder||'';
+  input.value=opts.value||'';
+  input.autocomplete='off';
+  if(opts.expectedValue)input.setAttribute('dir','ltr');
+  field.appendChild(input);
+  form.appendChild(field);
+  var actions=document.createElement('div');
+  actions.className='admin-dialog-actions';
+  var okBtn=document.createElement('button');
+  okBtn.type='submit';
+  okBtn.className='btn '+(opts.danger?'admin-btn-danger':'primary');
+  okBtn.textContent=opts.confirmText||'متابعة';
+  var cancelBtn=document.createElement('button');
+  cancelBtn.type='button';
+  cancelBtn.className='btn';
+  cancelBtn.textContent=opts.cancelText||'إلغاء';
+  cancelBtn.addEventListener('click',function(){finish(null)});
+  actions.appendChild(okBtn);
+  actions.appendChild(cancelBtn);
+  form.appendChild(actions);
+  form.addEventListener('submit',function(e){
+   e.preventDefault();
+   var raw=String(input.value||'').trim();
+   if(opts.expectedValue){
+    if(raw.toLowerCase()!==String(opts.expectedValue).trim().toLowerCase()){
+     err.hidden=false;
+     err.textContent=opts.mismatchMessage||'النص المدخل غير مطابق للقيمة المطلوبة.';
+     input.focus();
+     return;
+    }
+   }else if(opts.required&&!raw){
+    err.hidden=false;
+    err.textContent='هذا الحقل مطلوب للمتابعة.';
+    input.focus();
+    return;
+   }
+   finish(raw);
+  });
+  dialog.addEventListener('cancel',function(e){e.preventDefault();finish(null)});
+  dialog.addEventListener('close',function(){if(!settled){settled=true;dialog.remove();resolve(null)}});
+  dialog.appendChild(form);
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  input.focus();
+ });
+}
+
 var $=function(id){return document.getElementById(id)};
 var labels={
  ai_workspace:'المساعد الذكي',
@@ -207,9 +347,9 @@ function renderDirectory(){
    var memberActions=document.createElement('div');memberActions.className='reminder-actions';
    var toggleMember=document.createElement('button');toggleMember.type='button';toggleMember.className='btn';
    toggleMember.textContent=user.accountStatus==='suspended'?'إعادة تفعيل العضوية':'إيقاف العضوية مؤقتاً';
-   toggleMember.addEventListener('click',function(){
+   toggleMember.addEventListener('click',async function(){
     var enable=user.accountStatus==='suspended';
-    if(!enable&&!confirm('سيُمنع هذا العضو من استخدام الأدوات حتى إعادة تفعيله. هل تريد إيقاف العضوية؟'))return;
+    if(!enable&&!(await openConfirmDialog({title:'إيقاف العضوية',message:'سيُمنع هذا العضو من استخدام الأدوات حتى إعادة تفعيله. هل تريد إيقاف العضوية؟',confirmText:'إيقاف العضوية',danger:true})))return;
     toggleMember.disabled=true;
     request('/api/admin/users/status','POST',{uid:user.uid,enabled:enable},adminToken)
      .then(function(result){user.accountStatus=result.accountStatus;return loadRegisteredUsers(true)})
@@ -220,10 +360,9 @@ function renderDirectory(){
     if(adminContext&&adminContext.canManageMemberPermissions&&user.isAdmin!==true&&user.accountStatus!=='deleted'){
      var deleteMember=document.createElement('button');deleteMember.type='button';deleteMember.className='btn';deleteMember.textContent='حذف العضوية';
      deleteMember.addEventListener('click',async function(){
-      var typed=window.prompt('لحذف العضوية نهائياً، اكتب البريد الإلكتروني كما يظهر تماماً:\n'+email,'');
+      var typed=await openPromptDialog({title:'حذف العضوية نهائياً',message:'لحذف العضوية نهائياً، اكتب البريد الإلكتروني كما يظهر تماماً: '+email,label:'البريد الإلكتروني للتأكيد',placeholder:email,expectedValue:email,mismatchMessage:'لم يتم الحذف: البريد المدخل لا يطابق العضوية.',confirmText:'متابعة',danger:true});
       if(typed===null)return;
-      if(String(typed).trim().toLowerCase()!==email){$('directory-status').textContent='لم يتم الحذف: البريد المدخل لا يطابق العضوية.';return}
-      if(!confirm('سيتم حذف صلاحيات وبيانات هذا العضو الخاصة من مركز الأدوات، ومحاولة حذف هوية Firebase أيضاً. لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟'))return;
+      if(!(await openConfirmDialog({title:'تأكيد الحذف النهائي',message:'سيتم حذف صلاحيات وبيانات هذا العضو الخاصة من مركز الأدوات، ومحاولة حذف هوية Firebase أيضاً. لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟',confirmText:'حذف نهائياً',danger:true})))return;
       deleteMember.disabled=true;$('directory-status').textContent='جارٍ حذف العضوية وإنهاء الوصول…';
       try{
        var result=await request('/api/admin/users/delete','POST',{uid:user.uid,confirmEmail:email},adminToken);
@@ -327,10 +466,10 @@ function renderMemberRequests(){
     .finally(function(){approve.disabled=!application.emailVerified;reject.disabled=false});
   });
   var reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='رفض الطلب';
-  reject.addEventListener('click',function(){
-   var reason=window.prompt('سبب رفض طلب العضوية (اختياري):','');
+  reject.addEventListener('click',async function(){
+   var reason=await openPromptDialog({title:'رفض طلب العضوية',message:'يمكنك كتابة سبب رفض طلب العضوية للبريد '+application.email,label:'سبب الرفض (اختياري)',placeholder:'سبب مختصر…',multiline:true,required:false,confirmText:'متابعة',danger:true});
    if(reason===null)return;
-   if(!confirm('هل تريد رفض طلب العضوية للبريد '+application.email+'؟'))return;
+   if(!(await openConfirmDialog({title:'تأكيد رفض الطلب',message:'هل تريد رفض طلب العضوية للبريد '+application.email+'؟',confirmText:'رفض الطلب',danger:true})))return;
    approve.disabled=true;reject.disabled=true;
    request('/api/admin/member-requests/reject','POST',{uid:application.uid,reason:reason},adminToken)
     .then(function(){ $('member-requests-status').textContent='تم رفض طلب العضوية للبريد '+application.email+'.';return loadMemberRequests() })
@@ -368,9 +507,9 @@ function renderInternalUserRequests(){
   row.appendChild(fields);
   var actions=document.createElement('div');actions.className='reminder-actions';
   var approve=document.createElement('button');approve.type='button';approve.className='btn primary';approve.textContent='قبول وإنشاء الحساب';
-  approve.addEventListener('click',function(){
+  approve.addEventListener('click',async function(){
    if(displayName.value.trim().length<2||jobTitle.value.trim().length<2){$('internal-user-requests-status').textContent='أدخل الاسم الظاهر والمسمى الوظيفي قبل الموافقة.';return}
-   if(!confirm('هل تريد الموافقة على إنشاء المستخدم المحلي "'+application.username+'"؟ سيُنشأ كمستخدم عادي دون صلاحيات إدارية.'))return;
+   if(!(await openConfirmDialog({title:'الموافقة على إنشاء مستخدم',message:'هل تريد الموافقة على إنشاء المستخدم المحلي "'+application.username+'"؟ سيُنشأ كمستخدم عادي دون صلاحيات إدارية.',confirmText:'موافقة وإنشاء'})))return;
    approve.disabled=true;reject.disabled=true;
    request('/api/admin/internal-user-requests/approve','POST',{
     username:application.username,displayName:displayName.value.trim(),jobTitle:jobTitle.value.trim(),
@@ -382,10 +521,10 @@ function renderInternalUserRequests(){
     .finally(function(){approve.disabled=false;reject.disabled=false});
   });
   var reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='رفض الطلب';
-  reject.addEventListener('click',function(){
-   var reason=window.prompt('سبب رفض طلب المستخدم المحلي (اختياري):','');
+  reject.addEventListener('click',async function(){
+   var reason=await openPromptDialog({title:'رفض طلب مستخدم محلي',message:'يمكنك كتابة سبب رفض الطلب لاسم الدخول '+application.username,label:'سبب الرفض (اختياري)',placeholder:'سبب مختصر…',multiline:true,required:false,confirmText:'متابعة',danger:true});
    if(reason===null)return;
-   if(!confirm('هل تريد رفض طلب المستخدم المحلي "'+application.username+'"؟'))return;
+   if(!(await openConfirmDialog({title:'تأكيد رفض الطلب',message:'هل تريد رفض طلب المستخدم المحلي "'+application.username+'"؟',confirmText:'رفض الطلب',danger:true})))return;
    approve.disabled=true;reject.disabled=true;
    request('/api/admin/internal-user-requests/reject','POST',{username:application.username,reason:reason},adminToken)
     .then(function(){$('internal-user-requests-status').textContent='تم رفض طلب المستخدم المحلي '+application.username+'.';return loadInternalUserRequests()})
@@ -536,7 +675,7 @@ async function exportInternalAudit(){
   var rows=allEvents.map(function(event){
    return [event.at||'',internalAuditActionLabel(event.action),event.actor||'',event.actorType||'',internalAuditRoleLabel(event.actorRole),event.target||'',event.result||'success'];
   });
-  var csv='\\ufeff'+[headers].concat(rows).map(function(row){return row.map(internalAuditCsvCell).join(',')}).join('\\r\\n');
+  var csv='\uFEFF'+[headers].concat(rows).map(function(row){return row.map(internalAuditCsvCell).join(',')}).join('\r\n');
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   var url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download='tools-center-audit-'+new Date().toISOString().slice(0,10)+'.csv';
@@ -605,8 +744,8 @@ function renderInternalUsers(){
    actions.appendChild(toggle);
    var revoke=document.createElement('button');revoke.type='button';revoke.className='btn';revoke.textContent='إنهاء كل الجلسات';
    revoke.disabled=Number(user.activeSessions||0)===0;
-   revoke.addEventListener('click',function(){
-    if(!confirm('سيتم تسجيل خروج الحساب '+user.username+' من جميع الأجهزة. هل تريد المتابعة؟'))return;
+   revoke.addEventListener('click',async function(){
+    if(!(await openConfirmDialog({title:'إنهاء جلسات المستخدم',message:'سيتم تسجيل خروج الحساب '+user.username+' من جميع الأجهزة. هل تريد المتابعة؟',confirmText:'إنهاء الجلسات',danger:true})))return;
     revoke.disabled=true;
     request('/api/admin/internal-users/status','POST',{username:user.username,action:'revoke-sessions'},adminToken)
      .then(function(){return adminContext&&adminContext.canManageGlobalSettings?Promise.all([loadInternalUsers(),loadInternalAudit()]):loadInternalUsers()})
@@ -624,11 +763,10 @@ function renderInternalUsers(){
    deleteInternal.textContent=user.deletionPending?'استكمال الحذف':user.role==='admin'?'حذف مدير الإدارة':user.role==='assistant'?'حذف مساعد المدير':'حذف المستخدم';
    deleteInternal.addEventListener('click',async function(){
     var label=user.role==='admin'?'مدير الإدارة':user.role==='assistant'?'مساعد مدير النظام':'المستخدم';
-    var typed=window.prompt('لحذف '+label+' نهائياً، اكتب اسم المستخدم كما يظهر تماماً:\n'+user.username,'');
+    var typed=await openPromptDialog({title:'حذف '+label+' نهائياً',message:'لحذف '+label+' نهائياً، اكتب اسم المستخدم كما يظهر تماماً: '+user.username,label:'اسم المستخدم للتأكيد',placeholder:user.username,expectedValue:user.username,mismatchMessage:'لم يتم الحذف: اسم المستخدم غير مطابق.',confirmText:'متابعة',danger:true});
     if(typed===null)return;
-    if(String(typed).trim().toLowerCase()!==user.username){$('internal-users-status').textContent='لم يتم الحذف: اسم المستخدم غير مطابق.';return}
     var consequences='سيتم حذف '+label+' '+user.username+'، وإنهاء جميع جلساته وإزالة صلاحياته وتفويضاته وبياناته الخاصة. ستبقى بيانات العمل المشتركة وسجل التدقيق. لا يمكن التراجع عن هذا الإجراء.';
-    if(!confirm(consequences+' هل تريد المتابعة؟'))return;
+    if(!(await openConfirmDialog({title:'تأكيد الحذف النهائي',message:consequences+' هل تريد المتابعة؟',confirmText:'حذف نهائياً',danger:true})))return;
     deleteInternal.disabled=true;$('internal-users-status').textContent='جارٍ حذف '+label+'…';
     try{
      var deleted=await request('/api/admin/internal-users/delete','POST',{username:user.username,confirmUsername:user.username},adminToken);
@@ -690,7 +828,7 @@ async function replaceInternalOwner(){
  var displayName=$('replacement-owner-display-name').value.trim()||'مدير النظام';
  var jobTitle=$('replacement-owner-job-title').value.trim()||'مالك النظام';
  if(!username){$('internal-users-status').textContent='أدخل اسم المستخدم الجديد.';return}
- if(!confirm('سيُنشأ حساب مدير رئيسي جديد باسم '+username+'، ثم سيُعطّل الحساب السابق وتُنهى جلساته ويُحذف. ستحتاج إلى تسجيل الدخول بالحساب الجديد وتغيير كلمة مروره. هل تريد المتابعة؟'))return;
+ if(!(await openConfirmDialog({title:'نقل ملكية الإدارة الرئيسية',message:'سيُنشأ حساب مدير رئيسي جديد باسم '+username+'، ثم سيُعطّل الحساب السابق وتُنهى جلساته ويُحذف. ستحتاج إلى تسجيل الدخول بالحساب الجديد وتغيير كلمة مروره. هل تريد المتابعة؟',confirmText:'نقل الملكية',danger:true})))return;
  var button=$('replace-owner');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء المدير الجديد ونقل صلاحية الإدارة…';
  $('owner-replacement-output').hidden=true;
  try{
@@ -869,7 +1007,7 @@ function renderReminders(){
   var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=item.active?'إيقاف مؤقت':'إعادة النشر';
   toggle.addEventListener('click',function(){item.active=!item.active;if(item.active){item.revision=(Number(item.revision)||1)+1;item.nextNotificationAt=Number(item.repeatEveryMinutes)>0?new Date(Date.now()+Number(item.repeatEveryMinutes)*60000).toISOString():'';}saveReminders()});actions.appendChild(toggle);
   var del=document.createElement('button');del.type='button';del.className='btn';del.textContent='حذف';
-  del.addEventListener('click',function(){if(!confirm('هل تريد حذف هذا التذكير نهائياً؟'))return;reminders=reminders.filter(function(x){return x.id!==item.id});saveReminders()});actions.appendChild(del);
+  del.addEventListener('click',async function(){if(!(await openConfirmDialog({title:'حذف التذكير',message:'هل تريد حذف هذا التذكير نهائياً؟',confirmText:'حذف نهائياً',danger:true})))return;reminders=reminders.filter(function(x){return x.id!==item.id});saveReminders()});actions.appendChild(del);
   row.appendChild(actions);box.appendChild(row);
  });
 }
@@ -1083,10 +1221,8 @@ async function executeSecurityRestore(){
  var button=$('execute-security-restore'),status=$('security-restore-status');
  if(!pendingSecurityRestore||securityRestoreRunning)return;
  var overwrite=$('security-restore-overwrite').checked;
- if(!confirm(overwrite
-  ?'أنت على وشك استبدال السجلات الحالية التي تحمل المفاتيح نفسها. سيظل حساب المالك الحالي وجلساته ومؤشر تهيئته محمياً. هل تريد المتابعة؟'
-  :'ستضاف السجلات المفقودة فقط، وستُترك السجلات الموجودة كما هي. هل تريد المتابعة؟'))return;
- if(overwrite&&!confirm('تأكيد إضافي: هل راجعت تاريخ النسخة وتأكدت أنها تخص هذا المركز وتريد استبدال السجلات المتعارضة؟'))return;
+ if(!(await openConfirmDialog({title:'تأكيد استعادة النسخة الاحتياطية',message:overwrite?'أنت على وشك استبدال السجلات الحالية التي تحمل المفاتيح نفسها. سيظل حساب المالك الحالي وجلساته ومؤشر تهيئته محمياً. هل تريد المتابعة؟':'ستضاف السجلات المفقودة فقط، وستُترك السجلات الموجودة كما هي. هل تريد المتابعة؟',confirmText:'متابعة الاستعادة',danger:overwrite})))return;
+ if(overwrite&&!(await openConfirmDialog({title:'تأكيد إضافي للاستبدال',message:'هل راجعت تاريخ النسخة وتأكدت أنها تخص هذا المركز وتريد استبدال السجلات المتعارضة؟',confirmText:'نعم، استبدل السجلات',danger:true})))return;
  securityRestoreRunning=true;button.disabled=true;
  var records=pendingSecurityRestore.records,restored=0,skipped=0,overwritten=0,offset=0;
  try{
@@ -1113,7 +1249,7 @@ async function executeSecurityRestore(){
 }
 async function revokeAllEmployeeSessions(){
  var button=$('revoke-all-employee-sessions'),status=$('security-overview-status');
- if(!confirm('سيتم إنهاء جميع جلسات الحسابات الداخلية باستثناء جلسة مالك النظام الحالية. سيحتاج الموظفون إلى تسجيل الدخول مجدداً. هل تريد المتابعة؟'))return;
+ if(!(await openConfirmDialog({title:'إنهاء جميع جلسات الموظفين',message:'سيتم إنهاء جميع جلسات الحسابات الداخلية باستثناء جلسة مالك النظام الحالية. سيحتاج الموظفون إلى تسجيل الدخول مجدداً. هل تريد المتابعة؟',confirmText:'إنهاء جميع الجلسات',danger:true})))return;
  button.disabled=true;status.textContent='جارٍ إنهاء جلسات حسابات الموظفين…';
  try{
   var result=await request('/api/admin/security/sessions/revoke','POST',{},adminToken);

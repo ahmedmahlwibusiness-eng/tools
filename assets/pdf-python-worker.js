@@ -1,27 +1,29 @@
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
+const ASSET_VERSION = "9";
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
-const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py", import.meta.url);
-const CAMELOT_SOURCE = new URL("./python/camelot_engine.py", import.meta.url);
+const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py?v=" + ASSET_VERSION, import.meta.url);
+const CAMELOT_SOURCE = new URL("./python/camelot_engine.py?v=" + ASSET_VERSION, import.meta.url);
+const PDFPLUMBER_SOURCE = new URL("./python/pdfplumber_engine.py?v=" + ASSET_VERSION, import.meta.url);
 const SMART_ENGINE_PARTS = [
-  new URL("./python/pdf_smart_engine_v23_parts/part-00.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-01a.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-01b.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-02.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-03.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-04.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-05.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-06.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-07.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-08.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-09.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-10.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-11.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-12.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-13.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-14.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-15.b64", import.meta.url),
-  new URL("./python/pdf_smart_engine_v23_parts/part-16.b64", import.meta.url)
+  new URL("./python/pdf_smart_engine_v23_parts/part-00.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-01a.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-01b.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-02.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-03.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-04.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-05.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-06.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-07.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-08.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-09.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-10.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-11.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-12.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-13.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-14.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-15.b64?v=" + ASSET_VERSION, import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-16.b64?v=" + ASSET_VERSION, import.meta.url)
 ];
 const SMART_ENGINE_ARCHIVE_SIZE = 40859;
 const SMART_ENGINE_ARCHIVE_SHA256 = "cf91da381f7696570ce53e55b2131ce9e429f73f5047d16b463e6db0d27dba29";
@@ -91,7 +93,7 @@ async function ensurePdfPlumber(pyodide, id) {
       );
       report(id, "تجهيز قارئ الجداول Python داخل المتصفح…");
       const response = await fetch(
-        new URL("./python/pdfplumber_engine.py", import.meta.url),
+        PDFPLUMBER_SOURCE,
         { cache: "no-cache" }
       );
       if (!response.ok) {
@@ -272,9 +274,9 @@ json.dumps(_smart_result, ensure_ascii=False)
       if (pdfBytes.byteLength > 80 * 1024 * 1024) {
         throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك Camelot (80 ميجابايت).");
       }
-      await ensureCamelot(pyodide, id);
-      report(id, "تجربة Camelot 1.0.9 على الصفحات المتعثرة…");
       try {
+        await ensureCamelot(pyodide, id);
+        report(id, "تجربة Camelot 1.0.9 على الصفحات المتعثرة…");
         pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
         const options = payload.options || {};
         const result = runJsonFunction(pyodide, "extract_camelot", {
@@ -283,6 +285,23 @@ json.dumps(_smart_result, ensure_ascii=False)
           direction: options.dir || "auto"
         });
         self.postMessage({ id, kind: "result", result });
+      } catch (camelotError) {
+        report(id, "تعذّر تشغيل Camelot — جارٍ المتابعة تلقائياً عبر pdfplumber…");
+        try {
+          await ensurePdfPlumber(pyodide, id);
+          pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
+          const options = payload.options || {};
+          const fallbackResult = runJsonFunction(pyodide, "extract_pdfplumber", {
+            path: INPUT_PDF_PATH,
+            direction: options.dir || "auto"
+          });
+          fallbackResult.fallback = "pdfplumber";
+          fallbackResult.notes = Array.isArray(fallbackResult.notes) ? fallbackResult.notes : [];
+          fallbackResult.notes.push("تم التبديل تلقائياً من Camelot إلى pdfplumber بسبب تعذّر تشغيل Camelot.");
+          self.postMessage({ id, kind: "result", result: fallbackResult });
+        } catch (fallbackError) {
+          throw new Error("تعذّر استخراج الجداول عبر Camelot وpdfplumber. تأكد من أن ملف PDF نصي وليس صورة ممسوحة ضوئياً.");
+        }
       } finally {
         try { pyodide.FS.unlink(INPUT_PDF_PATH); } catch (_) {}
       }

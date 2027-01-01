@@ -7,6 +7,68 @@
   var treeMode = "accounts";
   var accounts = [], selectedId = "", editingId = "", draftParentId = "";
   var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false, codeTouched = false;
+  var undoStack = [], redoStack = [], HISTORY_LIMIT = 20, isRestoringHistory = false;
+  function captureHistory() {
+    if (isRestoringHistory) return;
+    var snap = JSON.stringify(accounts);
+    if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+  }
+  function updateHistoryButtons() {
+    var u = $("at-undo"), r = $("at-redo");
+    if (u) u.disabled = !collabCanEdit() || undoStack.length <= 1;
+    if (r) r.disabled = !collabCanEdit() || redoStack.length === 0;
+  }
+  function applyHistorySnapshot(snap) {
+    try {
+      isRestoringHistory = true;
+      var parsed = JSON.parse(snap);
+      accounts = Model.sorted(Array.isArray(parsed) ? parsed.map(Model.normalizeAccount) : []);
+      selectedId = ""; editingId = "";
+      persist(); renderAll(); updateHistoryButtons();
+    } finally { isRestoringHistory = false; }
+  }
+  function undoHistory() {
+    if (!collabCanEdit() || undoStack.length <= 1) return;
+    redoStack.push(undoStack.pop());
+    applyHistorySnapshot(undoStack[undoStack.length - 1]);
+    toast("تم التراجع عن آخر تعديل.");
+  }
+  function redoHistory() {
+    if (!collabCanEdit() || !redoStack.length) return;
+    var next = redoStack.pop();
+    undoStack.push(next);
+    applyHistorySnapshot(next);
+    toast("تمت إعادة التعديل.");
+  }
+  function updateAuditSummary() {
+    var el = $("at-audit-summary");
+    if (!el || !Model.preExportAudit) return;
+    var a = Model.preExportAudit(accounts, treeMode);
+    if (!a.total) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = "";
+    var chips = [
+      ["الإجمالي: ", a.total, ""],
+      ["رئيسي: ", a.mainCount, ""],
+      ["فرعي: ", a.subCount, ""],
+      ["بلا طبيعة: ", a.missingNature, ""],
+      ["أخطاء: ", a.errors, a.errors ? "at-audit-bad" : "at-audit-ok"],
+      ["تحذيرات: ", a.warnings, a.warnings ? "at-audit-warn" : "at-audit-ok"]
+    ];
+    chips.forEach(function (c) {
+      var sp = document.createElement("span");
+      if (c[2]) sp.className = c[2];
+      sp.appendChild(document.createTextNode(c[0]));
+      var b = document.createElement("b");
+      b.textContent = String(c[1]);
+      sp.appendChild(b);
+      el.appendChild(sp);
+    });
+  }
   var pendingImageRecords = [];
   var orgChartLayout = null, orgChartView = null, orgChartFitWidth = 0, orgChartDrag = null;
   var MODE_CONFIG = {
@@ -620,6 +682,8 @@
   function persist() {
     try {
       localStorage.setItem(currentStorageKey(), JSON.stringify({ schemaVersion: 2, treeMode: treeMode, accounts: accounts }));
+      captureHistory();
+      updateAuditSummary();
       status(collab.active ? "تم الحفظ محلياً؛ جارٍ إرسال التحديث للمشاركين…" : "تم الحفظ على هذا الجهاز", "ok");
       collabQueueSave();
       return true;
@@ -838,7 +902,7 @@
     $("at-report-type").value = "all";
     $("at-contract-type").value = "none";
     if ($("at-mode-type").options.length) $("at-mode-type").selectedIndex = 0;
-    $("at-code").value = suggestedCode(draftParentId);
+    $("at-code").value = Model.suggestNextCode ? Model.suggestNextCode(accounts, draftParentId) : suggestedCode(draftParentId);
     $("at-level").value = String(draftParentId && byId().has(draftParentId) ? Model.levelOf(byId().get(draftParentId), byId()) + 1 : 1);
     $("at-level-badge").textContent = $("at-level").value;
     $("at-form-title").textContent = "بطاقة جديدة";
@@ -1257,7 +1321,13 @@
     if (!accounts.length) { toast("لا توجد عناصر لتصديرها.", true); return; }
     var cfg = currentMode(), summaryRows = Model.exportRows(accounts), primaryRows = detailRowsForMode();
     var primaryHeaders = cfg.detailHeaders, summaryHeaders = cfg.headers;
-    var filename = excelFilename("بيانات", cfg, ".xlsx");
+    var profile = $("at-export-profile") ? $("at-export-profile").value : "general";
+    var filename = excelFilename(profile === "onyx" ? "OnyxPro" : "بيانات", cfg, ".xlsx");
+    if (profile === "onyx" && Model.onyxProExport) {
+      var onyx = Model.onyxProExport(accounts);
+      primaryHeaders = onyx.headers;
+      primaryRows = onyx.rows;
+    }
     if (window.XLSX && XLSX.utils && XLSX.writeFile) {
       var workbook = XLSX.utils.book_new();
       // The first sheet contains every main field visible in the selected tree's record card.
@@ -1732,6 +1802,30 @@
       if (activeTab === "chart" && document.fullscreenElement === $("at-org-chart-view")) orgChartFit();
     });
     $("at-export-excel").addEventListener("click", exportWorkbook);
+    if ($("at-undo")) $("at-undo").addEventListener("click", undoHistory);
+    if ($("at-redo")) $("at-redo").addEventListener("click", redoHistory);
+    if ($("at-load-template")) $("at-load-template").addEventListener("click", function () {
+      if (!collabCanEdit()) { toast("صلاحية هذا الرابط لا تسمح بتحميل قالب.", true); return; }
+      var key = $("at-template-select") ? $("at-template-select").value : "";
+      var tpl = key && Model.starterTemplates ? Model.starterTemplates[key] : null;
+      if (!tpl) { toast("اختر قالباً جاهزاً أولاً.", true); return; }
+      if (accounts.length && !window.confirm("سيتم استبدال العناصر الحالية بقالب «" + tpl.label + "». هل تريد المتابعة؟")) return;
+      accounts = Model.sorted(tpl.accounts.map(Model.normalizeAccount));
+      selectedId = ""; editingId = ""; collapsed = {};
+      persist(); renderAll(); updateHistoryButtons(); updateAuditSummary();
+      toast("تم تحميل «" + tpl.label + "» بنجاح.");
+    });
+    document.addEventListener("keydown", function (event) {
+      var tag = (event.target && event.target.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+        event.preventDefault(); undoHistory();
+      } else if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "y" || (event.shiftKey && event.key.toLowerCase() === "z"))) {
+        event.preventDefault(); redoHistory();
+      }
+    });
+    captureHistory();
+    updateAuditSummary();
     $("at-download-template").addEventListener("click", downloadExcelTemplate);
     $("at-table-export").addEventListener("click", exportWorkbook);
     $("at-backup-json").addEventListener("click", backupJson);

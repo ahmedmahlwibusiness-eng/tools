@@ -58,7 +58,7 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
 test('catalog card uses the existing reconciliation permission and route', () => {
   const core = read('assets/core.js');
   assert.match(core, /\{id:'rec',t:'مطابقة الحسابات',u:'reconcile\.html'/);
-  assert.match(core, /ids:\['pdf','ocr','rec'\]/);
+  assert.match(core, /id:'core_accounting'[\s\S]*?'rec'[\s\S]*?'pdf'[\s\S]*?'ocr'/);
   const index = read('index.html');
   assert.match(index, /assets\/core\.js\?v=\d+/);
 });

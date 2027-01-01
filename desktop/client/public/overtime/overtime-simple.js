@@ -201,11 +201,23 @@
       field("إلى تاريخ", "toDate", "date", "", "required") +
       field("بيان العمل الإضافي", "batchPurpose", "text", "", 'maxlength="1000" required') +
       "</div>" +
-      '<div class="ot-quick-section-head"><div><h3>الموظفون والورديات</h3><p class="muted">كل سطر يمثل وردية لموظف. يمكن إضافة جميع السجلات قبل الحفظ.</p></div>' +
-      button("إضافة سطر", "add-row", "", "secondary") + "</div>" +
+      '<div class="ot-quick-section-head"><div><h3>الموظفون والورديات</h3><p class="muted">كل سطر يمثل وردية لموظف. يمكنك المعاينة والتحقق قبل الحفظ.</p></div>' +
+      '<div class="ot-quick-tools">' +
+      button("نسخ من آخر دفعة", "copy-last-batch", "", "secondary") +
+      button("إضافة سطر", "add-row", "", "secondary") +
+      "</div></div>" +
+      '<div class="ot-bulk-bar" aria-label="تطبيق جماعي على جميع السطور">' +
+      '<label><span>بداية</span><input type="time" id="ot-bulk-start" value="16:00"></label>' +
+      '<label><span>نهاية</span><input type="time" id="ot-bulk-end" value="18:00"></label>' +
+      '<label class="ot-bulk-purpose"><span>غرض موحد</span><input type="text" id="ot-bulk-purpose" placeholder="مثال: جرد شهري / صيانة طارئة" maxlength="300"></label>' +
+      button("تطبيق جماعي", "bulk-apply", "", "secondary") +
+      "</div>" +
       '<div id="ot-quick-rows"></div>' +
-      '<div class="ot-quick-footer"><span class="ot-note">عند الحفظ ينشئ النظام رقم العملية تلقائياً، ويحسب الساعات والمعاملات، ثم يرسلها للمراجعة. لا تحتاج إلى إنشاء دفعة أو ترحيلها يدوياً.</span>' +
-      '<button class="ot-button primary" type="submit">حفظ وإرسال للمراجعة</button></div>' +
+      '<div id="ot-preview-panel" class="ot-preview-panel" hidden></div>' +
+      '<div class="ot-quick-footer"><span class="ot-note">عند الحفظ ينشئ النظام رقم العملية تلقائياً، ويحسب الساعات والمعاملات، ثم يرسلها للمراجعة.</span>' +
+      '<div class="ot-quick-footer-actions">' +
+      button("معاينة الحساب والتحقق", "preview-entry", "", "secondary") +
+      '<button class="ot-button primary" type="submit">حفظ وإرسال للمراجعة</button></div></div>' +
       "</form></section>";
     addRegistrationRow();
   }
@@ -620,6 +632,87 @@
   }
 
   async function handleAction(action, id) {
+    if (action === "bulk-apply") {
+      const startT = ($("#ot-bulk-start") && $("#ot-bulk-start").value) || "16:00";
+      const endT = ($("#ot-bulk-end") && $("#ot-bulk-end").value) || "18:00";
+      const bulkPurpose = ($("#ot-bulk-purpose") && $("#ot-bulk-purpose").value.trim()) || "";
+      const baseDate = ($("#ot-quick-form input[name=fromDate]") && $("#ot-quick-form input[name=fromDate]").value) || new Date().toISOString().slice(0, 10);
+      const rows = $$(".ot-quick-row");
+      if (!rows.length) { message("أضف سطراً واحداً على الأقل أولاً.", "error"); return; }
+      rows.forEach(r => {
+        const s = $("input[name=startLocal]", r);
+        const e = $("input[name=endLocal]", r);
+        const p = $("input[name=purpose]", r);
+        const d = (s && s.value ? s.value.slice(0, 10) : baseDate) || baseDate;
+        if (s) s.value = d + "T" + startT;
+        if (e) e.value = d + "T" + endT;
+        if (p && bulkPurpose) p.value = bulkPurpose;
+      });
+      message("تم تطبيق الأوقات والغرض على " + rows.length + " سطر.", "success");
+      return;
+    }
+    if (action === "copy-last-batch") {
+      await loadBatches();
+      if (!batches.length) { message("لا توجد دفعات سابقة لنسخها.", "error"); return; }
+      const last = batches[0];
+      const detail = await api("/api/v1/overtime/batches/" + encodeURIComponent(last.batch_id));
+      const shifts = detail.shifts || [];
+      if (!shifts.length) { message("الدفعة الأخيرة لا تحتوي على ورديات.", "error"); return; }
+      const list = $("#ot-quick-rows");
+      if (list) list.innerHTML = "";
+      const targetDate = ($("#ot-quick-form input[name=fromDate]") && $("#ot-quick-form input[name=fromDate]").value) || new Date().toISOString().slice(0, 10);
+      shifts.forEach(s => {
+        addRegistrationRow();
+        const row = $$(".ot-quick-row").pop();
+        if (!row) return;
+        const empSel = $("select[name=employeeId]", row);
+        const st = $("input[name=startLocal]", row);
+        const en = $("input[name=endLocal]", row);
+        const pu = $("input[name=purpose]", row);
+        if (empSel && s.employee_id) empSel.value = s.employee_id;
+        const stTime = String(s.started_at || "").slice(11, 16) || "16:00";
+        const enTime = String(s.ended_at || "").slice(11, 16) || "18:00";
+        if (st) st.value = targetDate + "T" + stTime;
+        if (en) en.value = targetDate + "T" + enTime;
+        if (pu && s.purpose) pu.value = s.purpose;
+      });
+      message("تم نسخ " + shifts.length + " سطر من العملية رقم #" + last.batch_no + " مع الإبقاء على التاريخ قابلاً للتعديل.", "success");
+      return;
+    }
+    if (action === "preview-entry") {
+      const form = $("#ot-quick-form");
+      if (!form) return;
+      const rows = $$(".ot-quick-row", form).map(r => ({
+        employeeId: $("select[name=employeeId]", r).value,
+        startLocal: $("input[name=startLocal]", r).value,
+        endLocal: $("input[name=endLocal]", r).value,
+        purpose: $("input[name=purpose]", r).value.trim()
+      }));
+      const fromDate = ($("input[name=fromDate]", form) || {}).value || "";
+      const toDate = ($("input[name=toDate]", form) || {}).value || "";
+      const res = await api("/api/v1/overtime/preview", "POST", { fromDate, toDate, rows });
+      const panel = $("#ot-preview-panel");
+      $$(".ot-quick-row", form).forEach((r, idx) => {
+        const info = (res.rows || [])[idx];
+        r.classList.toggle("is-conflict", Boolean(info && !info.ok));
+      });
+      if (panel) {
+        const dtMap = { regular: "عادي", friday: "جمعة", holiday: "عطلة رسمية" };
+        panel.hidden = false;
+        panel.innerHTML =
+          '<div class="ot-preview-head"><strong>معاينة الحساب والتحقق (دون حفظ)</strong>' +
+          '<span>الساعات: <b>' + esc(res.totals.rawHours) + '</b> · المكافئة: <b>' + esc(res.totals.equivalentHours) +
+          '</b> · الإجمالي التقديري: <b>' + esc(res.totals.amount) + ' ' + esc(res.totals.currencyCode) + '</b></span></div>' +
+          '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>#</th><th>الموظف</th><th>نوع اليوم</th><th>المعامل</th><th>الساعات</th><th>المبلغ التقديري</th><th>الحالة</th></tr></thead><tbody>' +
+          (res.rows || []).map(r => {
+            const dtLabel = String(r.dayType || "").split(" / ").map(k => dtMap[k] || k).filter(Boolean).join(" / ") || "—";
+            const status = r.ok ? '<span class="ot-pill good">سليم</span>' : '<span class="ot-pill bad">' + esc((r.warnings || []).join(" — ")) + '</span>';
+            return '<tr class="' + (r.ok ? "" : "is-conflict") + '"><td>' + (r.index + 1) + '</td><td>' + esc(r.employeeName || "—") + '</td><td>' + esc(dtLabel) + '</td><td>' + esc(r.multiplier || "—") + '</td><td>' + esc(r.rawHours) + '</td><td>' + esc(r.estimatedAmount) + '</td><td>' + status + '</td></tr>';
+          }).join("") + '</tbody></table></div>';
+      }
+      message(res.hasErrors ? "توجد ملاحظات أو تعارضات في بعض السطور (مظلّلة باللون الأحمر) دون حذف إدخالك." : "جميع السطور سليمة وجاهزة للحفظ والإرسال للمراجعة.", res.hasErrors ? "error" : "success");
+      return;
+    }
     if (action === "add-row") {
       const d = $('input[name="fromDate"]')?.value || "";
       addRegistrationRow(d);

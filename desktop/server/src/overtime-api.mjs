@@ -244,6 +244,150 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
     return { status: 201, body: { employee: result.rows[0] } };
   }
 
+  // Read-only dry-run preview: compute day type, multipliers, hours, amounts, and row-level conflicts before submitting.
+  if (method === "POST" && path === "/api/v1/overtime/preview") {
+    if (moduleActor.overtimeRole !== "department_head") {
+      throw httpError("معاينة الحساب متاحة لرئيس القسم فقط.", 403);
+    }
+    const body = await readJson();
+    const fromDate = body.fromDate ? validDate(body.fromDate, "من تاريخ") : null;
+    const toDate = body.toDate ? validDate(body.toDate, "إلى تاريخ") : null;
+    if (fromDate && toDate && toDate < fromDate) {
+      throw httpError("نهاية الفترة تسبق بدايتها.");
+    }
+    if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 400) {
+      throw httpError("أضف سجلاً واحداً على الأقل، وبحد أقصى 400 سجل.");
+    }
+
+    const profileResult = await db.query(
+      "SELECT company_name,currency_code,time_zone FROM overtime.company_profile WHERE profile_id=1"
+    );
+    if (!profileResult.rowCount) throw httpError("بيانات الشركة غير مهيأة.");
+    const profile = profileResult.rows[0];
+    const settingsCutoff = toDate || fromDate || new Date().toISOString().slice(0, 10);
+    const settingsRows = await getSettings(db, settingsCutoff);
+    if (!settingsRows.length) throw httpError("لا توجد سياسة أجر إضافي سارية خلال الفترة المحددة.");
+
+    const previewRows = [];
+    const seenKeys = new Set();
+    let totalRaw = new Decimal(0);
+    let totalEq = new Decimal(0);
+    let totalAmt = new Decimal(0);
+    let validRows = 0;
+    let errorRows = 0;
+
+    for (let index = 0; index < body.rows.length; index += 1) {
+      const row = body.rows[index] || {};
+      const item = {
+        index,
+        employeeId: String(row.employeeId || ""),
+        employeeName: "",
+        startLocal: String(row.startLocal || ""),
+        endLocal: String(row.endLocal || ""),
+        dayType: "",
+        multiplier: "",
+        rawHours: "0.00",
+        equivalentHours: "0.00",
+        estimatedAmount: "0.00",
+        currencyCode: profile.currency_code || "YER",
+        warnings: [],
+        ok: false
+      };
+      try {
+        if (!item.employeeId) throw new Error("اختر الموظف في هذا السطر.");
+        if (!item.startLocal || !item.endLocal) throw new Error("أدخل وقت البداية والنهاية.");
+
+        const empRes = await db.query(
+          "SELECT employee_id,employee_no,full_name,department_id,hourly_rate,currency_code " +
+          "FROM overtime.employees WHERE employee_id=$1 AND department_id=$2 AND is_active=TRUE",
+          [item.employeeId, moduleActor.overtimeDepartmentId]
+        );
+        const employee = empRes.rows[0];
+        if (!employee) throw new Error("الموظف غير نشط أو لا يتبع قسمك.");
+        item.employeeName = (employee.employee_no ? employee.employee_no + " · " : "") + employee.full_name;
+        item.currencyCode = employee.currency_code || profile.currency_code || "YER";
+
+        const startDate = validDate(item.startLocal.slice(0, 10), "تاريخ بداية العمل");
+        const endDateTime = Temporal.PlainDateTime.from(item.endLocal);
+        const endTime = endDateTime.toPlainTime();
+        const workEndDate = endTime.equals(Temporal.PlainTime.from("00:00"))
+          ? endDateTime.toPlainDate().subtract({ days: 1 }).toString()
+          : endDateTime.toPlainDate().toString();
+
+        if (fromDate && startDate < fromDate) item.warnings.push("تاريخ البداية قبل بداية الفترة المحددة.");
+        if (toDate && workEndDate > toDate) item.warnings.push("تاريخ النهاية بعد نهاية الفترة المحددة.");
+        if (workEndDate < startDate) throw new Error("وقت النهاية يسبق وقت البداية.");
+
+        const dupKey = item.employeeId + "|" + startDate;
+        if (seenKeys.has(dupKey)) {
+          item.warnings.push("تعارض: نفس الموظف مكرر في اليوم المحلي " + startDate + ".");
+        } else {
+          seenKeys.add(dupKey);
+        }
+
+        const holidays = await getHolidays(db, startDate, workEndDate);
+        const segments = calculateShift({
+          startLocal: item.startLocal,
+          endLocal: item.endLocal,
+          timeZone: profile.time_zone,
+          holidays,
+          settingsRows,
+          hourlyRate: employee.hourly_rate,
+          currencyCode: item.currencyCode,
+          departmentId: employee.department_id
+        });
+        const summary = summarizeSegments(segments);
+        const dayTypes = [...new Set(segments.map(s => s.dayType))];
+        const mults = [...new Set(segments.map(s => String(s.multiplier)))];
+        item.dayType = dayTypes.join(" / ");
+        item.multiplier = mults.join(" / ");
+        item.rawHours = summary.rawHours.toFixed(2);
+        item.equivalentHours = summary.equivalentHours.toFixed(2);
+        item.estimatedAmount = summary.amount.toFixed(2);
+
+        const overlapRes = await db.query(
+          "SELECT b.batch_no FROM overtime.segments g " +
+          "JOIN overtime.shifts s ON s.shift_id=g.shift_id " +
+          "JOIN overtime.batches b ON b.batch_id=s.batch_id " +
+          "WHERE s.employee_id=$1 AND g.work_date BETWEEN $2 AND $3 " +
+          "AND b.status IN ('pending_admin','pending_audit','approved_for_print','paid') LIMIT 1",
+          [item.employeeId, startDate, workEndDate]
+        );
+        if (overlapRes.rowCount) {
+          item.warnings.push("تداخل محجوز مع العملية رقم #" + overlapRes.rows[0].batch_no + ".");
+        }
+
+        item.ok = item.warnings.length === 0;
+        totalRaw = totalRaw.add(summary.rawHours);
+        totalEq = totalEq.add(summary.equivalentHours);
+        totalAmt = totalAmt.add(summary.amount);
+        if (item.ok) validRows += 1;
+        else errorRows += 1;
+      } catch (err) {
+        item.warnings.push(err && err.message ? err.message : "بيانات السطر غير صالحة.");
+        item.ok = false;
+        errorRows += 1;
+      }
+      previewRows.push(item);
+    }
+
+    return {
+      ok: true,
+      readOnly: true,
+      hasErrors: errorRows > 0,
+      rows: previewRows,
+      totals: {
+        rows: previewRows.length,
+        validRows,
+        errorRows,
+        rawHours: totalRaw.toFixed(2),
+        equivalentHours: totalEq.toFixed(2),
+        amount: totalAmt.toFixed(2),
+        currencyCode: profile.currency_code || "YER"
+      }
+    };
+  }
+
   // One-step registration: create the department batch, add all shifts, and submit atomically.
   if (method === "POST" && path === "/api/v1/overtime/quick-entry") {
     if (moduleActor.overtimeRole !== "department_head") {

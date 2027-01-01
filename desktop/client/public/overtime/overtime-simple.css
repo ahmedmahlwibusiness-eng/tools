@@ -49,3 +49,12 @@
 .ot-payroll-summary{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
 .ot-payroll-total{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:11px 14px;border:1px solid #dce8e5;background:#f4faf8;border-radius:10px;color:#526e70;font-size:11px}
 .ot-payroll-total b{color:#08766f;font-size:14px}
+.ot-quick-tools,.ot-quick-footer-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ot-bulk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;margin:10px 0 14px;border:1px solid #d7e2ea;border-radius:12px;background:#f5f9fc}
+.ot-bulk-bar label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#334155}
+.ot-bulk-bar .ot-bulk-purpose{flex:1 1 200px}
+.ot-bulk-bar input{min-height:36px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
+.ot-preview-panel{margin:14px 0;padding:14px;border:1px solid #c7d7e6;border-radius:12px;background:#f8fbfe}
+.ot-preview-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:13px;color:#0f172a}
+.ot-quick-row.is-conflict,.ot-table tr.is-conflict td{background:#fef2f2!important;border-color:#fca5a5!important}
+.ot-pill.bad{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}

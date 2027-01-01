@@ -290,3 +290,182 @@ body.admin-page{
 .admin-page #admin-status{
  background:var(--card)!important;border-color:var(--line)!important;color:var(--text)!important;
 }
+/* ===== Admin Settings & Buttons Organization Layer (v4) ===== */
+.admin-page .admin-card{
+  border-color:color-mix(in srgb,var(--c1) 14%,var(--line))!important;
+  border-radius:18px!important;
+  box-shadow:0 6px 22px rgba(15,23,42,.045)!important;
+  gap:1.1rem!important;
+}
+html[data-theme=dark] .admin-page .admin-card{
+  box-shadow:0 8px 24px rgba(0,0,0,.28)!important;
+}
+.admin-page .admin-card .section-head{
+  padding-bottom:.75rem;
+  border-bottom:1px solid color-mix(in srgb,var(--c1) 12%,var(--line));
+}
+.admin-page .admin-fold,
+.admin-page .admin-subsection{
+  border:1px solid color-mix(in srgb,var(--c1) 14%,var(--line));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--card) 96%,var(--c1) 4%);
+  overflow:hidden;
+}
+.admin-page .admin-fold-summary,
+.admin-page .admin-subsection-summary{
+  padding:.8rem 1rem;
+  font-weight:700;
+  cursor:pointer;
+  transition:background-color .15s ease;
+}
+.admin-page .admin-fold-summary:hover,
+.admin-page .admin-subsection-summary:hover{
+  background:color-mix(in srgb,var(--c1) 6%,transparent);
+}
+.admin-page .admin-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.9rem 1rem;
+}
+.admin-page .admin-check{
+  display:inline-flex;
+  align-items:center;
+  gap:.55rem;
+  padding:.62rem .85rem;
+  border:1px solid color-mix(in srgb,var(--c1) 14%,var(--line));
+  border-radius:12px;
+  background:var(--bg);
+  cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease;
+}
+.admin-page .admin-check:hover{
+  border-color:color-mix(in srgb,var(--c1) 40%,var(--line));
+  background:color-mix(in srgb,var(--c1) 5%,var(--bg));
+}
+.admin-page .admin-check input[type="checkbox"],
+.admin-page .admin-check input[type="radio"]{
+  accent-color:var(--c1);
+  width:1.08rem;
+  height:1.08rem;
+  flex:none;
+}
+.admin-page .save-bar{
+  margin-top:.35rem;
+  padding-top:.9rem;
+  border-top:1px solid color-mix(in srgb,var(--c1) 12%,var(--line));
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:.6rem;
+}
+.admin-page .btn{
+  min-height:2.45rem;
+  border-radius:11px;
+  padding:.48rem 1rem;
+  gap:.45rem;
+  font-weight:600;
+}
+.admin-page .btn.primary{
+  min-width:7.5rem;
+  font-weight:700;
+}
+.admin-page .btn:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+@media(max-width:720px){
+  .admin-page .admin-grid{grid-template-columns:1fr}
+  .admin-page .save-bar .btn{flex:1 1 auto}
+}
+
+/* === Admin Panel Polish Layer (v5): Extracted base layout + native <dialog> modals + refined hover/save-bar === */
+.admin-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: min(520px, 94vw);
+  width: 100%;
+  color: var(--text);
+}
+.admin-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+}
+.admin-dialog-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.35rem 1.45rem;
+  display: grid;
+  gap: 0.9rem;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+}
+.admin-dialog.is-danger .admin-dialog-card {
+  border-top: 4px solid #dc2626;
+}
+.admin-dialog-head {
+  display: grid;
+  gap: 0.35rem;
+}
+.admin-dialog-head h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--text);
+}
+.admin-dialog-badge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #fee2e2;
+  color: #991b1b;
+}
+.admin-dialog-message {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--muted);
+  font-size: 0.92rem;
+  white-space: pre-line;
+}
+.admin-dialog-error {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.admin-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-start;
+  margin-top: 0.25rem;
+}
+.btn.admin-btn-danger {
+  background: #b91c1c;
+  color: #fff;
+  border-color: #991b1b;
+}
+.btn.admin-btn-danger:hover {
+  background: #991b1b;
+}
+.directory-row,
+.reminder-admin-row {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.directory-row:hover,
+.reminder-admin-row:hover {
+  border-color: color-mix(in srgb, var(--c1) 38%, var(--line));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+.save-bar {
+  border-color: color-mix(in srgb, var(--c1) 28%, var(--line));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}

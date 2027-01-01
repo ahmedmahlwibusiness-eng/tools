@@ -675,6 +675,138 @@ def process_pages(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 
+
+
+_UNIVERSAL_ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+
+def _universal_cell_text(value: Any) -> str:
+    if value is None:
+        return ""
+    return re.sub(r"\s+", " ", str(value)).strip()
+
+
+def _universal_row_signature(row: list[Any]) -> tuple[str, ...]:
+    trimmed = [_universal_cell_text(cell).lower() for cell in row]
+    while trimmed and trimmed[-1] == "":
+        trimmed.pop()
+    return tuple(trimmed)
+
+
+def _sheets_contain_arabic(sheets: list[dict[str, Any]]) -> bool:
+    for sheet in sheets:
+        if _UNIVERSAL_ARABIC_RE.search(str(sheet.get("name") or "")):
+            return True
+        for row in (sheet.get("rows") or [])[:40]:
+            if isinstance(row, list) and any(_UNIVERSAL_ARABIC_RE.search(str(c or "")) for c in row):
+                return True
+    return False
+
+
+def apply_universal_export_options(
+    sheets: list[dict[str, Any]],
+    options: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Apply document-agnostic sheet_mode and strip_headers options to generic tables."""
+    opts = options or {}
+    sheet_mode = str(opts.get("sheet_mode") or "auto").strip().lower()
+    if sheet_mode not in {"auto", "single_sheet", "per_page"}:
+        sheet_mode = "auto"
+    strip_headers = bool(opts.get("strip_headers", sheet_mode == "single_sheet"))
+    notes: list[str] = []
+
+    if not sheets or not isinstance(sheets, list):
+        return sheets, notes
+
+    if sheet_mode == "single_sheet":
+        if len(sheets) == 1:
+            return sheets, notes
+        primary_header: list[Any] | None = None
+        primary_sig: tuple[str, ...] | None = None
+        merged_rows: list[list[Any]] = []
+        removed_headers = 0
+        merged_date_cols: set[int] = set()
+        merged_date_order = "auto"
+
+        for sheet_idx, sheet in enumerate(sheets):
+            rows = sheet.get("rows") or []
+            if not isinstance(rows, list) or not rows:
+                continue
+            raw_header = sheet.get("header")
+            try:
+                header_idx = int(raw_header) if raw_header is not None else _find_header(rows)
+            except (TypeError, ValueError):
+                header_idx = _find_header(rows)
+            if header_idx < 0 or header_idx >= len(rows):
+                header_idx = 0
+
+            for col in (sheet.get("date_columns") or []):
+                try:
+                    merged_date_cols.add(int(col))
+                except (TypeError, ValueError):
+                    pass
+            if merged_date_order == "auto" and sheet.get("date_order") in {"dmy", "mdy"}:
+                merged_date_order = sheet["date_order"]
+
+            if primary_header is None:
+                primary_header = list(rows[header_idx])
+                primary_sig = _universal_row_signature(primary_header)
+                merged_rows.append(primary_header)
+                for r_idx, row in enumerate(rows):
+                    if r_idx == header_idx or not isinstance(row, list):
+                        continue
+                    sig = _universal_row_signature(row)
+                    if not sig:
+                        continue
+                    if strip_headers and primary_sig and sig == primary_sig:
+                        removed_headers += 1
+                        continue
+                    merged_rows.append(list(row))
+            else:
+                for r_idx, row in enumerate(rows):
+                    if not isinstance(row, list):
+                        continue
+                    sig = _universal_row_signature(row)
+                    if not sig:
+                        continue
+                    if strip_headers and (
+                        (primary_sig and sig == primary_sig)
+                        or (r_idx == header_idx and primary_sig and sig == primary_sig)
+                    ):
+                        removed_headers += 1
+                        continue
+                    merged_rows.append(list(row))
+
+        if merged_rows:
+            is_ar = _sheets_contain_arabic(sheets)
+            merged_name = "البيانات المدمجة" if is_ar else "Merged Data"
+            merged_sheet: dict[str, Any] = {
+                "name": merged_name,
+                "rows": merged_rows,
+                "header": 0,
+                "flags": {},
+                "date_columns": sorted(merged_date_cols),
+                "date_order": merged_date_order,
+            }
+            if removed_headers:
+                notes.append(f"تم دمج {len(sheets)} أوراق في ورقة واحدة وإزالة {removed_headers} صف ترويسة مكرر.")
+            else:
+                notes.append(f"تم دمج {len(sheets)} أوراق في ورقة واحدة.")
+            return [merged_sheet], notes
+
+    if sheet_mode == "per_page":
+        renamed: list[dict[str, Any]] = []
+        is_ar = _sheets_contain_arabic(sheets)
+        for idx, sheet in enumerate(sheets, 1):
+            copy_sheet = dict(sheet)
+            if not str(copy_sheet.get("name") or "").strip():
+                copy_sheet["name"] = f"صفحة {idx}" if is_ar else f"Page {idx}"
+            renamed.append(copy_sheet)
+        return renamed, notes
+
+    return sheets, notes
+
+
 def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
     """Validate existing browser-built rows and report values that must remain text."""
     sheets = payload.get("sheets") or []
@@ -778,11 +910,13 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
         notes.extend(review_notes)
         if review_count > len(review_notes):
             notes.append(f"توجد {review_count - len(review_notes)} قيمة إضافية لم تُعرض هنا.")
+    clean_sheets, universal_notes = apply_universal_export_options(clean_sheets, options)
+    notes.extend(universal_notes)
     return {
         "sheets": clean_sheets,
         "notes": notes,
         "review_count": review_count,
-        "rtl": bool(payload.get("rtl")),
+        "rtl": bool(payload.get("rtl")) or _sheets_contain_arabic(clean_sheets),
     }
 
 
@@ -791,7 +925,12 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
     sheets = payload.get("sheets") or []
     if len(sheets) > 20:
         raise ValueError("عدد أوراق Excel يتجاوز الحد المسموح.")
-    rtl = bool(payload.get("rtl"))
+    export_opts = {
+        "sheet_mode": payload.get("sheet_mode") or (payload.get("options") or {}).get("sheet_mode") or "auto",
+        "strip_headers": payload.get("strip_headers") if "strip_headers" in payload else (payload.get("options") or {}).get("strip_headers", True),
+    }
+    sheets, _universal_notes = apply_universal_export_options(sheets, export_opts)
+    rtl = bool(payload.get("rtl")) or _sheets_contain_arabic(sheets)
     convert_numbers = payload.get("num") is not False
     number_format = payload.get("number_format", "auto")
     date_order = payload.get("date_order", "auto")
@@ -909,6 +1048,7 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
         filter_columns = max_columns + (1 if flags else 0)
         if 0 <= header < len(rows) and len(rows) > header + 1 and filter_columns:
             ws.auto_filter.ref = f"A{header + 1}:{get_column_letter(filter_columns)}{len(rows)}"
+            ws.freeze_panes = f"A{header + 2}"
 
     notes = [str(note)[:1000] for note in (payload.get("notes") or []) if str(note).strip()]
     if notes:

@@ -59,6 +59,8 @@ jobs:
           node --check assets/opening-report-worker.js
           node --check assets/tools-opening.js
           node --check assets/engine-ocr.js
+          node --input-type=module --check < worker/academy-assessment-bank.js
+          node --input-type=module --check < worker/custody-store.js
           node --input-type=module --check < worker/employee-goals-store.js
           node --input-type=module --check < worker/guest-link-store.js
           node --input-type=module --check < worker/index.js

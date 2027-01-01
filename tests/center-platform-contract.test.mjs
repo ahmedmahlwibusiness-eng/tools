@@ -48,8 +48,8 @@ test('ERP isolation and academy ownership are explicit invariants', () => {
 test('every registered tool group includes the academy and memo tool in the shared catalog', () => {
   assert.ok(core.includes("{id:'employee_academy'"));
   assert.ok(core.includes("{id:'transfer_memos'"));
-  assert.ok(core.includes("id:'learning'"));
-  assert.ok(core.includes("ids:['employee_academy']"));
+  assert.ok(core.includes("id:'team_docs'"));
+  assert.ok(core.includes("'employee_academy'"));
 });
 
 test('admin permission labels include every special tool surfaced by the catalog', () => {

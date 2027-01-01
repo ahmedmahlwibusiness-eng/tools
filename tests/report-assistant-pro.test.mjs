@@ -100,7 +100,7 @@ test("shared AI requests retry only transient gateway and service-unavailable fa
 
 test("the report page loads the versioned assistant stylesheet and cache-busted scripts", () => {
   assert.match(page, /assets\/report-assistant\.css\?v=2/);
-  assert.match(page, /assets\/engine-ai\.js\?v=7/);
+  assert.match(page, /assets\/engine-ai\.js\?v=12/);
   assert.match(page, /assets\/report-assistant\.js\?v=2/);
   assert.match(css, /@page\{size:A4/);
   assert.match(css, /\.ai-report-risk,\.ai-report-alternatives,\.ai-report-evidence,\.ai-report-plan\{page-break-inside:auto/);

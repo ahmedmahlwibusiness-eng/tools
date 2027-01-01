@@ -109,15 +109,6 @@ function batchTable(list){
  list.map(function(b){var actions=button('فتح','open-batch',b.batch_id,'small');if(canHead()&&['draft','returned_for_edit'].includes(b.status))actions+=' '+button('ترحيل','submit-batch',b.batch_id,'small primary');return '<tr><td>#'+esc(b.batch_no)+'</td><td>'+esc(b.department_name)+'</td><td>'+day(b.from_date)+' — '+day(b.to_date)+'</td><td>'+num(b.shift_count)+'</td><td>'+num(b.total_amount)+' '+esc(company.default_currency)+'</td><td>'+statusTag(b.status)+'</td><td>'+actions+'</td></tr>';}).join('')+
  '</tbody></table></div>';
 }
-function renderBatches(){
- var create='';
- if(canHead())create=panel('إنشاء دفعة عمل إضافي','<form id="ot-batch-form" class="ot-form">'+
- selectField('نوع الفترة','periodType',opt('daily','يومي')+opt('weekly','أسبوعي')+opt('monthly','شهري')+opt('custom','من تاريخ إلى تاريخ'))+
- field('من تاريخ','fromDate','date','required')+field('إلى تاريخ','toDate','date','required')+
- textarea('الغرض العام للدفعة (اختياري)','purpose')+
- '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إنشاء الدفعة</button></div></form>');
- viewRoot.innerHTML=create+panel('الدفعات',batchTable(batches));
-}
 async function renderDaily(){
  await loadEmployees();
  var current=batches.find(function(b){return b.batch_id===selectedBatch;})||batches.find(function(b){return b.status==='draft'||b.status==='returned_for_edit';});

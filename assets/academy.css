@@ -196,3 +196,32 @@
 @media(max-width:1000px){.academy-roadmap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.academy-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.academy-home-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.academy-home-hero-side{display:none}.academy-next-card{align-items:flex-start;flex-direction:column}.academy-roadmap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.academy-practice-shortcuts{grid-template-columns:1fr}}
 @media(max-width:560px){.academy-home-hero{border-radius:17px;padding:1.1rem}.academy-profile-badges{display:grid;grid-template-columns:1fr}.academy-home-stats{gap:.55rem}.academy-home-stats .academy-stat{padding:.8rem}.academy-role-grid{grid-template-columns:1fr}.academy-roadmap-grid{grid-template-columns:1fr 1fr}.academy-section-head{align-items:flex-start}.academy-library-shortcut{align-items:flex-start;flex-direction:column}.academy-manager-shortcut{align-items:flex-start}}
+
+/* Academy v9 polish: native <dialog> modals, inline status banner, search/filter bars */
+.academy-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin:.85rem 0 1.1rem;padding:.65rem .8rem;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+.academy-search-input{flex:1 1 240px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:.58rem .85rem;font:inherit;font-size:.9rem;background:var(--bg,#fff);color:var(--ink,#162438)}
+.academy-search-input:focus,.academy-filter-select:focus{outline:2px solid color-mix(in srgb,var(--link,#1f6feb) 35%,transparent);border-color:var(--link,#1f6feb)}
+.academy-filter-select{min-width:140px;border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem;font:inherit;font-size:.88rem;background:var(--bg,#fff);color:var(--ink,#162438)}
+.academy-filter-count{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.academy-toast-banner{position:fixed;bottom:1.25rem;inset-inline-start:50%;transform:translate(-50%,16px);z-index:1200;display:flex;align-items:center;gap:.75rem;max-width:min(92vw,560px);padding:.8rem 1rem;border-radius:14px;border:1px solid var(--line);background:var(--panel,#fff);color:var(--ink,#162438);box-shadow:0 16px 40px rgba(15,28,46,.18);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.academy-toast-banner.is-visible{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.academy-toast-banner.is-error{border-color:#d9534f;background:#fff4f3;color:#8a1f1b}
+.academy-toast-banner.is-success{border-color:#2e8b57;background:#f0faf4;color:#185a35}
+.academy-toast-banner.is-warning{border-color:#d4922a;background:#fffaf0;color:#7a4f0c}
+.academy-toast-text{line-height:1.65;font-size:.9rem}
+.academy-toast-close{border:0;background:transparent;color:inherit;font-size:1.25rem;line-height:1;padding:.15rem .35rem;cursor:pointer;border-radius:8px}
+.academy-toast-close:hover{background:rgba(0,0,0,.07)}
+.academy-dialog{border:1px solid var(--line);border-radius:20px;padding:0;max-width:min(92vw,480px);width:100%;background:var(--panel,#fff);color:var(--ink,#162438);box-shadow:0 24px 64px rgba(10,22,38,.28)}
+.academy-dialog::backdrop{background:rgba(12,24,40,.5);backdrop-filter:blur(2px)}
+.academy-dialog.is-danger{border-color:#e0a39f}
+.academy-dialog-body{display:grid;gap:.8rem;padding:1.35rem 1.4rem}
+.academy-dialog-body h3{margin:0;font-size:1.12rem}
+.academy-dialog-body p{margin:0;line-height:1.7;color:var(--muted)}
+.academy-dialog-badge{justify-self:start;display:inline-flex;align-items:center;padding:.2rem .65rem;border-radius:99px;font-size:.76rem;font-weight:700;background:#fdeceb;color:#9e2a23}
+.academy-dialog-field{display:grid;gap:.4rem;font-size:.88rem;font-weight:600}
+.academy-dialog-field textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:.65rem .8rem;font:inherit;font-weight:400;background:var(--bg,#fff);color:var(--ink,#162438);resize:vertical}
+.academy-dialog-error{color:#a12622!important;font-size:.83rem;font-weight:600}
+.academy-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:.55rem;padding-top:.35rem}
+.academy-btn-danger{background:#b8322a;border-color:#b8322a;color:#fff}
+.academy-btn-danger:hover{background:#99251e;border-color:#99251e}
+@media(max-width:560px){.academy-filter-bar{flex-direction:column;align-items:stretch}.academy-filter-select{width:100%}.academy-toast-banner{bottom:.85rem;width:calc(100% - 1.5rem);max-width:none}}

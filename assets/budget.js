@@ -330,7 +330,7 @@ async function readExcel(file){
   $('#budget-file-label').textContent=file.name+' — '+state.importSheetNames.length+' أوراق عمل / '+enteredRows+' بند مدخل';
   $('#budget-import-mapping').hidden=false;
   renderPeriodColumnMapping();
-  $('#budget-import-feedback').textContent='تمت قراءة '+state.importSheetNames.length+' أوراق عمل. ستُجمع بنود الإدارات العشر في جدول واحد للمراجعة.';
+  $('#budget-import-feedback').textContent='تمت قراءة '+state.importSheetNames.length+' أوراق عمل. ستُجمع بنود جميع الإدارات المتوفرة في الملف ضمن جدول واحد للمراجعة.';
 }
 function renderPeriodColumnMapping(){
   const box=$('#budget-period-mapping');box.innerHTML='';
@@ -405,7 +405,81 @@ function resetCreateForm(){
   $('#budget-title').value='';$('#budget-company').value='';$('#budget-type').value='operating';$('#budget-logo-file').value='';$('#budget-logo-preview').textContent='＋';$('#budget-logo-label').textContent='رفع صورة الشركة';
   $('#budget-excel-file').value='';$('#budget-file-label').textContent='اختر ملف Excel أو اسحبه إلى هنا';$('#budget-import-mapping').hidden=true;
   $('#budget-account-grid').innerHTML='<div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>';
-  setTheme(state.theme);selectedPeriods();setBudgetGridZoom(1);setBudgetGridZoom(1);$('#budget-title').focus();
+  function runBudgetSpreadEven(){
+  const H=window.BudgetHelpers;if(!H)return;
+  if(!state.accounts.length){message('أضف بنوداً أولاً قبل التوزيع.','error');return}
+  if(!state.periods.length){message('اختر فترات الميزانية أولاً.','error');return}
+  let changed=0;
+  state.accounts.forEach(a=>{
+    const total=Number(a.totalAmount);
+    if(Number.isFinite(total)&&total!==0){a.periodAmounts=H.distributeEvenly(total,state.periods.length);changed++}
+  });
+  if(changed){renderAccountGrid();message('تم توزيع الإجمالي بالتساوي على الفترات لعدد '+changed+' بنداً.','success')}
+  else message('أدخل إجمالياً سنوياً لبند واحد على الأقل لتوزيعه بالتساوي.','error');
+}
+function runBudgetFillAverage(){
+  const H=window.BudgetHelpers;if(!H)return;
+  if(!state.accounts.length){message('أضف بنوداً أولاً.','error');return}
+  let changed=0;
+  state.accounts.forEach(a=>{
+    const avg=Number(a.monthlyAverage);
+    if(Number.isFinite(avg)&&avg!==0){
+      a.periodAmounts=state.periods.map(()=>H.round2(avg));
+      a.totalAmount=H.round2(avg*state.periods.length);
+      changed++;
+    }
+  });
+  if(changed){renderAccountGrid();message('تمت تعبئة الفترات من المتوسط الشهري لعدد '+changed+' بنداً.','success')}
+  else message('أدخل المتوسط الشهري لبند واحد على الأقل أولاً.','error');
+}
+function runBudgetApplyPercent(){
+  const H=window.BudgetHelpers;if(!H)return;
+  const pct=Number(($('#budget-bulk-percent')||{}).value);
+  if(!Number.isFinite(pct)||pct===0){message('أدخل نسبة مئوية صحيحة (مثلاً 10 أو -5).','error');return}
+  if(!state.accounts.length){message('لا توجد بنود لتعديلها.','error');return}
+  state.accounts=H.cloneBudgetAccounts(state.accounts,pct);
+  renderAccountGrid();
+  message('تم تطبيق تعديل بنسبة '+(pct>0?'+':'')+pct+'% على جميع البنود.','success');
+}
+function runBudgetCopyPrevious(){
+  const H=window.BudgetHelpers;if(!H)return;
+  if(!state.budgets.length){message('لا توجد موازنات سابقة متاحة للنسخ.','error');return}
+  const source=state.budgets[0];
+  const srcAccounts=Array.isArray(source.accounts)?source.accounts:(source.data&&Array.isArray(source.data.accounts)?source.data.accounts:[]);
+  if(!srcAccounts.length){message('الموازنة السابقة لا تحتوي على بنود قابلة للنسخ.','error');return}
+  const pctRaw=window.prompt('نسبة التعديل الاختيارية عن الموازنة السابقة (مثال: 10 للزيادة أو -5 للخفض، أو 0 بدون تغيير):','0');
+  if(pctRaw===null)return;
+  const pct=Number(pctRaw)||0;
+  state.accounts=H.cloneBudgetAccounts(srcAccounts,pct);
+  renderAccountGrid();
+  message('تم نسخ '+state.accounts.length+' بنداً كمسودة جديدة دون تعديل الموازنة الأصلية.','success');
+}
+function runBudgetImportTreeAccounts(){
+  const H=window.BudgetHelpers;if(!H)return;
+  let raw=null;
+  try{
+    raw=localStorage.getItem('tg:account-tree:v1:accounts')||localStorage.getItem('tg:account-tree:v1');
+  }catch(e){}
+  const imported=H.extractPostingAccountsFromTree(raw);
+  if(!imported.length){message('لا توجد حسابات فرعية محفوظة في صانع شجرة دليل الحسابات على هذا الجهاز.','error');return}
+  const existing=new Set(state.accounts.map(a=>String(a.code||'').trim()));
+  let added=0;
+  imported.forEach(item=>{
+    if(existing.has(item.code))return;
+    existing.add(item.code);
+    state.accounts.push({code:item.code,name:item.name,parentCode:item.parentCode||'',department:'',expenseCategory:'مصروفات أخرى',detail:'',quantity:'',priorHalfYearAmount:null,monthlyAverage:null,totalAmount:null,assumptions:'',linkCode:'',periodAmounts:state.periods.map(()=>null)});
+    added++;
+  });
+  renderAccountGrid();
+  message(added?'تم استيراد '+added+' حساباً فرعياً من شجرة الحسابات.':'جميع الحسابات الفرعية في الشجرة موجودة بالفعل.','success');
+}
+if($('#budget-spread-even'))$('#budget-spread-even').addEventListener('click',runBudgetSpreadEven);
+if($('#budget-fill-average'))$('#budget-fill-average').addEventListener('click',runBudgetFillAverage);
+if($('#budget-apply-percent'))$('#budget-apply-percent').addEventListener('click',runBudgetApplyPercent);
+if($('#budget-copy-previous'))$('#budget-copy-previous').addEventListener('click',runBudgetCopyPrevious);
+if($('#budget-import-tree-accounts'))$('#budget-import-tree-accounts').addEventListener('click',runBudgetImportTreeAccounts);
+if($('#budget-download-template-quick'))$('#budget-download-template-quick').addEventListener('click',()=>{const b=$('#download-template');if(b)b.click()});
+setTheme(state.theme);selectedPeriods();setBudgetGridZoom(1);setBudgetGridZoom(1);$('#budget-title').focus();
 }
 function currentFormData(){
   const title=$('#budget-title').value.trim(),companyName=$('#budget-company').value.trim();
@@ -1485,7 +1559,7 @@ async function downloadTemplate(){
 
     const guideRows=[
       ['تعليمات تعبئة نموذج الميزانية'],
-      ['1. يوجد في الملف ورقة مستقلة لكل إدارة من الإدارات العشر. عبّئ بنود كل إدارة في ورقتها فقط.'],
+      ['1. يمكنك وضع ورقة مستقلة لكل إدارة (بأي عدد من الإدارات). عبّئ بنود كل إدارة في ورقتها.'],
       ['2. لا تنقل بنداً إلى ورقة إدارة أخرى؛ الإدارة مكتوبة تلقائياً في عمود الإدارة لكل صف.'],
       ['3. تتضمن كل ورقة الإدارة دليل الحسابات الأساسي: 64 حساباً رئيسياً و30 حساباً فرعياً، مع رمز الحساب ورمز الحساب الرئيسي. اترك البنود غير المستخدمة دون مخصص.'],
       ['4. أدخل المخصص المالي في أعمدة الفترات المحددة في ورقة الإدارة.'],

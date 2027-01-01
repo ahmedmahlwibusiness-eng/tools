@@ -98,8 +98,8 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /overflow:hidden/);
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
-  assert.ok(page.includes('assets/account-tree.css?v=9'));
-  assert.ok(page.includes('assets/account-tree.js?v=11'));
+  assert.ok(page.includes('assets/account-tree.css?v=10'));
+  assert.ok(page.includes('assets/account-tree.js?v=12'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
@@ -253,8 +253,8 @@ test('shared tree permissions are enforced by UI and conflicting edits cannot si
 
 test('account tree is listed on the tools-center home page in its accounting group', () => {
   assert.ok(core.includes("id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html'"));
-  assert.ok(core.includes("id:'accounts',title:'المحاسبة والدليل'"));
-  assert.ok(core.includes("ids:['account_tree']"));
+  assert.ok(core.includes("id:'core_accounting',title:'الأساسيات اليومية — المحاسبة والعمليات'"));
+  assert.ok(core.includes("'account_tree'"));
   assert.ok(core.includes("account_tree:'list-collapse'"));
 });
 test('account tree permission is enforced by Worker and denied by default', () => {

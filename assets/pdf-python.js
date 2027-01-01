@@ -17,7 +17,7 @@
 
   function getWorker() {
     if (worker) return worker;
-    worker = new Worker("assets/pdf-python-worker.js?v=8", {
+    worker = new Worker("assets/pdf-python-worker.js?v=9", {
       type: "module",
       name: "pdf-to-excel-python"
     });
@@ -59,7 +59,19 @@
     });
   }
 
+  function readUniversalExportOptions(overrides) {
+    var src = overrides || {};
+    var modeEl = typeof document !== "undefined" ? document.getElementById("pdf-sheet-mode") : null;
+    var stripEl = typeof document !== "undefined" ? document.getElementById("pdf-strip-headers") : null;
+    var sheetMode = src.sheet_mode || (modeEl && modeEl.value) || "auto";
+    var stripHeaders = typeof src.strip_headers === "boolean"
+      ? src.strip_headers
+      : (stripEl ? !!stripEl.checked : sheetMode === "single_sheet");
+    return { sheet_mode: sheetMode, strip_headers: stripHeaders };
+  }
+
   global.PDFPython = {
+    getUniversalExportOptions: readUniversalExportOptions,
     ensureReady: function (onProgress) {
       return request("init", {}, onProgress);
     },
@@ -121,15 +133,20 @@
       }, onProgress);
     },
     prepareSheets: function (sheets, options, rtl, notes, onProgress) {
+      var mergedOptions = Object.assign({}, options || {}, readUniversalExportOptions(options));
       return request("prepare", {
         sheets: sheets || [],
-        options: options || {},
+        options: mergedOptions,
         rtl: !!rtl,
         notes: notes || []
       }, onProgress);
     },
     createWorkbook: function (payload, onProgress) {
-      return request("export", payload, onProgress).then(function (buffer) {
+      var body = Object.assign({}, payload || {});
+      var uOpts = readUniversalExportOptions(body);
+      body.sheet_mode = uOpts.sheet_mode;
+      body.strip_headers = uOpts.strip_headers;
+      return request("export", body, onProgress).then(function (buffer) {
         return new Blob([buffer], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         });

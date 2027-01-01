@@ -893,3 +893,8 @@
   .at-org-chart-selection .at-btn{width:100%}
   .at-org-chart-tools .at-btn{flex:1}
 }
+.at-inline-select{min-height:2.4rem;padding:.35rem .7rem;cursor:pointer;font-weight:600}
+.at-audit-summary{display:flex;flex-wrap:wrap;gap:.45rem .8rem;align-items:center;padding:.5rem .8rem;margin:.35rem 0;border:1px solid color-mix(in srgb,var(--c1,#4338ca) 16%,var(--line,#dce3ec));border-radius:10px;background:color-mix(in srgb,var(--card,#fff) 94%,var(--c1,#4338ca) 6%);font-size:.82rem;font-variant-numeric:tabular-nums}
+.at-audit-ok{color:#15803d}
+.at-audit-warn{color:#b45309}
+.at-audit-bad{color:#b91c1c}
