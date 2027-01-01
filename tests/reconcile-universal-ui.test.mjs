@@ -50,6 +50,11 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /renderInlineColumnPreview/);
   assert.match(source, /data-inline-semantic/);
   assert.match(source, /applyInlineColumnRole/);
+  assert.match(source, /\['balance','الرصيد \/ المبلغ'\]/);
+  assert.match(source, /\['reference','المرجع'\]/);
+  assert.match(source, /const valid=\(side,key\)/);
+  assert.match(source, /if\(!semanticColumnMap\[1-side\]\)/);
+  assert.match(source, /columnIndex>=F\[side\]\.names\.length/);
   assert.match(source, /الرصيد \/ المبلغ/);
   assert.match(source, /reference:pick/);
   assert.match(source, /inlineColumnMappingTouched/);
