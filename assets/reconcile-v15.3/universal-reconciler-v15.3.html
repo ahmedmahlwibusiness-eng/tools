@@ -738,7 +738,7 @@ button[aria-pressed=true]{
 .semantic-preview th{position:sticky;top:0;z-index:2;background:var(--card-elev)}
 .semantic-preview .preview-meta{position:sticky;right:0;z-index:3;min-width:110px;background:var(--bg-subtle)}
 .semantic-preview td.preview-meta{z-index:1}
-.semantic-preview .preview-selected{background:#dcfce7!important;color:#14532d!important;box-shadow:inset 0 0 0 2px #16a34a;font-weight:700}
+.semantic-preview .preview-selected{background:#dcfce7!important;color:#14532d!important;box-shadow:inset 0 0 0 2px #16a34a;font-weight:700} .semantic-preview .semantic-derived-head{background:#e0f2fe!important;color:#075985!important;border-inline-start:2px solid #0284c7}.semantic-preview .semantic-derived-cell{background:#f0f9ff;color:#0c4a6e;font-weight:600}
 .semantic-preview th.preview-selected{background:#bbf7d0!important;color:#14532d!important}
 .semantic-preview-note{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:.78rem}
 .semantic-preview-note .dot{width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block}
@@ -3416,15 +3416,21 @@ function renderMapping(){
   if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
   const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
   const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div>' + semanticPreview(side) + '</section>';
+  const semanticDisplayColumns = side => {
+    const m=semanticColumnMap[side]||{};
+    const defs=[['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']];
+    return defs.filter(([key])=>m[key]!==''&&m[key]!=null).map(([key,label])=>({key,label,index:Number(m[key])}));
+  };
   const semanticPreview = side => {
-    const data = F[side].data.slice(0, 15);
-    const headers = F[side].names.map((name, i) =>
-      '<th data-preview-side="' + side + '" data-preview-col="' + i + '"><small>#' + (i+1) + '</small><br>' + esc(name) + '</th>').join('');
-    const rows = data.map(d => '<tr><td class="preview-meta">' + esc(d.source || d.file || '') + '<br><small>صف ' + esc(d.line ?? d.n ?? '') + '</small></td>' +
-      F[side].names.map((_, i) => '<td data-preview-side="' + side + '" data-preview-col="' + i + '" title="' + esc(showVal(d.r[i] ?? '')) + '">' + esc(showVal(d.r[i] ?? '')) + '</td>').join('') + '</tr>').join('');
-    return '<div class="semantic-preview-note"><span class="dot"></span> معاينة فعلية من الملف — أول ' + data.length + ' صفوف بيانات. اختر العمود من القوائم أعلاه وسيظهر بلون أخضر هنا.</div>' +
-      '<div class="semantic-preview-wrap"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / رقم الصف</th>' + headers + '</tr></thead><tbody>' +
-      (rows || '<tr><td colspan="' + (F[side].names.length+1) + '">لا توجد صفوف للمعاينة</td></tr>') + '</tbody></table></div>';
+    const data=F[side].data.slice(0,15), extra=semanticDisplayColumns(side);
+    const headers=F[side].names.map((name,i)=>'<th data-preview-side="'+side+'" data-preview-col="'+i+'"><small>#'+(i+1)+'</small><br>'+esc(name)+'</th>').join('')+
+      extra.map(x=>'<th class="semantic-derived-head"><small>مُعرّف</small><br>'+esc(x.label)+'</th>').join('');
+    const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>صف '+esc(d.line??d.n??'')+'</small></td>'+
+      F[side].names.map((_,i)=>'<td data-preview-side="'+side+'" data-preview-col="'+i+'" title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+
+      extra.map(x=>'<td class="semantic-derived-cell" title="'+esc(showVal(d.r[x.index]??''))+'">'+esc(showVal(d.r[x.index]??''))+'</td>').join('')+'</tr>').join('');
+    return '<div class="semantic-preview-note"><span class="dot"></span> معاينة المصدر كما هو، ثم الأعمدة الدلالية المعرّفة في نهاية العرض دون تغيير ترتيب الأصل.</div>'+
+      '<div class="semantic-preview-wrap"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / رقم الصف</th>'+headers+'</tr></thead><tbody>'+
+      (rows||'<tr><td colspan="'+(F[side].names.length+extra.length+1)+'">لا توجد صفوف للمعاينة</td></tr>')+'</tbody></table></div>';
   };
   const syncSemanticPreview = side => {
     const map = semanticColumnMap[side] || {};
@@ -4135,18 +4141,22 @@ async function exportExcelReport(){
 
   // ---- الطرف الأول & الطرف الثاني ----
   const writeSrcSheet = (ws, sideIdx) => {
-    const hdr = ['الفئة المستنتجة', 'المستوى', 'المصدر', 'الصف', ...F[sideIdx].names];
-    const rh = ws.addRow(hdr); rh.height = 24;
-    rh.eachCell(c => styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill: sideIdx === 0 ? 'FF1D5F8A' : 'FF6D3B7D'}));
-    F[sideIdx].data.forEach((d, idx) => {
-      const row = ws.addRow([d._cat || '', d._level || '', rowSourceDisplay(d), d.line, ...d.r.map(showVal)]);
-      row.eachCell({includeEmpty:true}, (c, ci) => {
-        const isNum = ci >= 5 && F[sideIdx].cols[ci - 5]?.type === 'num';
-        styleCell(c, {center:[2,4].includes(ci), fmt:isNum?NUM_FMT:undefined, fill:idx%2?'FFF7F9FC':undefined});
+    const semanticExtras=semanticDisplayColumns(sideIdx);
+    const hdr=['الفئة المستنتجة','المستوى','المصدر','الصف',...F[sideIdx].names,...semanticExtras.map(x=>'معرّف: '+x.label)];
+    const rh=ws.addRow(hdr);rh.height=24;
+    rh.eachCell(c=>styleCell(c,{center:true,bold:true,color:'FFFFFFFF',fill:sideIdx===0?'FF1D5F8A':'FF6D3B7D'}));
+    semanticExtras.forEach((x,i)=>{const cell=rh.getCell(5+F[sideIdx].names.length+i);cell.fill=fill('FF075985');cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};});
+    F[sideIdx].data.forEach((d,idx)=>{
+      const row=ws.addRow([d._cat||'',d._level||'',rowSourceDisplay(d),d.line,...d.r.map(showVal),...semanticExtras.map(x=>showVal(d.r[x.index]??''))]);
+      row.eachCell({includeEmpty:true},(c,ci)=>{
+        const sourceCol=ci>=5&&ci<5+F[sideIdx].names.length?F[sideIdx].cols[ci-5]:null;
+        const isNum=sourceCol?.type==='num';
+        const isDerived=ci>=5+F[sideIdx].names.length;
+        styleCell(c,{center:[2,4].includes(ci),fmt:isNum?NUM_FMT:undefined,fill:isDerived?'FFE0F2FE':(idx%2?'FFF7F9FC':undefined)});
       });
     });
-    ws.autoFilter = `A1:${ws.getColumn(hdr.length).letter}${F[sideIdx].data.length + 1}`;
-    ws.columns = hdr.map((_, i) => ({width: i < 3 ? 22 : i === 3 ? 8 : 20}));
+    ws.autoFilter=`A1:${ws.getColumn(hdr.length).letter}${F[sideIdx].data.length+1}`;
+    ws.columns=hdr.map((_,i)=>({width:i<3?22:i===3?8:20}));
   };
   writeSrcSheet(wsOld, 0);
   writeSrcSheet(wsNew, 1);
