@@ -74,7 +74,7 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'محرك المطابقة الشامل';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=8';
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=9';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;min-height:720px;height:780px;border:0;border-radius:0;background:transparent;overflow:hidden;';
