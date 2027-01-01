@@ -84,7 +84,7 @@ async function loadSide(side,fileList){
 }
 function exportSide(side){
  const count=states[side].length;
- states[side].forEach((p,idx)=>{
+ states[side].forEach(p=>{
   const out=[];
   for(let i=p.headerRow;i<p.rows.length;i++){
    const r=p.rows[i]||[];const val=k=>p.map[k]>=0?(r[p.map[k]]??''):'';
@@ -98,5 +98,10 @@ function exportSide(side){
   const safe=base.replace(/[\\/:*?"<>|]/g,'-');
   XLSX.writeFile(wb,safe+' - مهيأ للمطابقة.xlsx');
  });
- document.getElementById('status'+side).innerHTML='<span class="ok">تم تجهيز '+count+' ملف/ملفات مستقلة.</span> ارفع كل ملف ناتج إلى الطرف نفسه في محرك المطابقة؛ سيبقى كل ملف مصدراً مستقلاً، مع حفظ اسم الملف والورقة والصف الأصلي داخل البيانات.';
-}>
+ document.getElementById('status'+side).innerHTML='<span class="ok">تم تجهيز '+count+' ملف/ملفات مستقلة.</span> ارفع كل ملف ناتج إلى الطرف نفسه في محرك المطابقة؛ سيبقى كل ملف مصدراً مستقلاً، مع حفظ اسم الملف والورقة والصف الأصلي.';
+}
+document.getElementById('filesA').addEventListener('change',e=>loadSide('A',e.target.files));
+document.getElementById('filesB').addEventListener('change',e=>loadSide('B',e.target.files));
+document.getElementById('exportA').addEventListener('click',()=>exportSide('A'));
+document.getElementById('exportB').addEventListener('click',()=>exportSide('B'));
+>
