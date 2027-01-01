@@ -738,6 +738,7 @@ button[aria-pressed=true]{
 .source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
 .source-semantic-field select{width:100%;min-width:0}
 .source-semantic-note{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-subtle)}
+.inline-source-name{display:block;margin-top:2px;color:var(--muted);font-size:.72rem;font-weight:400}
 .inline-map-head{display:grid;gap:8px;min-width:220px;white-space:normal}.inline-map-head select{width:100%;min-width:200px;max-width:320px;font-size:.88rem;min-height:38px}
 .inline-column-mapper{width:100%;margin:14px 0;padding:16px}
 .inline-column-mapper .source-semantic-preview{max-height:520px;width:100%}
@@ -3123,7 +3124,9 @@ function renderInlineColumnPreview(side){
   const counterpartName=Number.isInteger(counterpart)&&counterpart>=0&&F[otherSide]?.names?.[counterpart]
    ? '↔ '+esc(F[otherSide].names[counterpart]) : '↔ لم يُحدد العمود المقابل بعد';
   const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
-  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(name)+'</b><select data-inline-semantic="'+side+':'+i+'" aria-label="ربط العمود '+esc(name)+'">'+opts+'</select>'+(assigned?'<small class="inline-counterpart">'+counterpartName+'</small>':'')+'</div></th>';
+  const displayName=assigned?assigned[1]:name;
+  const sourceName=assigned&&normKey(name)!==normKey(displayName)?'<small class="inline-source-name">اسم Excel الأصلي: '+esc(name)+'</small>':'';
+  return '<th><div class="inline-map-head"><b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select>'+(assigned?'<small class="inline-counterpart">'+counterpartName+'</small>':'')+'</div></th>';
  }).join('');
  const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>'+esc(d.sheet||'')+' · صف '+esc(d.line??d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
  const count=INLINE_SEMANTIC_FIELDS.filter(([key])=>mapping[key]!==''&&mapping[key]!=null).length;
