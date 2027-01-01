@@ -104,6 +104,48 @@
     shell.appendChild(header);
     root.textContent = '';
     root.appendChild(shell);
+
+    // Integrated column-mapping step inside the account reconciliation workspace.
+    var mapperBar = node('div', 'rc-mapper-toolbar');
+    mapperBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 12px;background:var(--card,#fff);border:1px solid var(--line,#dbe4ee);border-radius:12px;';
+    var mapperInfo = node('div', '');
+    mapperInfo.appendChild(node('strong', '', 'ملفات غير متطابقة الأعمدة؟'));
+    mapperInfo.appendChild(node('div', 'muted', 'عرّف أعمدة كل ملف قبل إجراء المطابقة، مع الاحتفاظ بمصدر الملف والورقة والصف.'));
+    var mapperActions = node('div', '');
+    mapperActions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+    var mapperOpen = node('button', 'btn primary', 'تهيئة أعمدة الملفات');
+    mapperOpen.type = 'button';
+    var mapperClose = node('button', 'btn', 'العودة إلى المطابقة');
+    mapperClose.type = 'button';
+    mapperClose.hidden = true;
+    mapperActions.appendChild(mapperOpen);
+    mapperActions.appendChild(mapperClose);
+    mapperBar.appendChild(mapperInfo);
+    mapperBar.appendChild(mapperActions);
+    var mapperPanel = node('section', 'rc-column-mapper-panel');
+    mapperPanel.style.cssText = 'display:none;margin:0 0 16px;border:1px solid var(--line,#dbe4ee);border-radius:12px;overflow:hidden;background:var(--card,#fff);';
+    var mapperFrame = node('iframe', 'rc-column-mapper-frame');
+    mapperFrame.title = 'معالج تهيئة أعمدة ملفات المطابقة';
+    mapperFrame.src = 'assets/reconcile-v15.3/column-mapper.html';
+    mapperFrame.loading = 'lazy';
+    mapperFrame.style.cssText = 'display:block;width:100%;height:1100px;min-height:780px;border:0;background:#f3f6fb;';
+    mapperPanel.appendChild(mapperFrame);
+    shell.insertBefore(mapperBar, panel);
+    shell.insertBefore(mapperPanel, panel);
+    mapperOpen.addEventListener('click', function () {
+      mapperPanel.style.display = 'block';
+      panel.style.display = 'none';
+      mapperOpen.hidden = true;
+      mapperClose.hidden = false;
+      mapperPanel.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    mapperClose.addEventListener('click', function () {
+      mapperPanel.style.display = 'none';
+      panel.style.display = '';
+      mapperOpen.hidden = false;
+      mapperClose.hidden = true;
+      panel.scrollIntoView({behavior:'smooth',block:'start'});
+    });
     function showGuestShareControls(){
       if(!g.TG||!g.TG.loggedIn||!g.TG.loggedIn()||!g.TG.getIdToken)return;
       var base=String((g.TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/$/,'');
