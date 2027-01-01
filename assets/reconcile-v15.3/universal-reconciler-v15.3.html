@@ -3663,15 +3663,8 @@ function renderOutput(){
   const M_COLS = pairs.filter(p => p.role === 'amount');
   const INFO_COLS = pairs.filter(p => p.role === 'info');
 
-  const DISPLAY_SEMANTIC_FIELDS = [
-    ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],
-    ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],
-    ['debit','مدين'],['credit','دائن'],['balance','الرصيد / المبلغ'],
-    ['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
-  ];
-  const visibleSemanticCols = s => DISPLAY_SEMANTIC_FIELDS
-    .filter(([key]) => semanticColumnMap[s] && semanticColumnMap[s][key] !== '' && semanticColumnMap[s][key] != null)
-    .map(([key,label]) => ({key,label,index:Number(semanticColumnMap[s][key])}));
+  // Use the exact same selected-column projection in the browser results and Excel export.
+  const visibleSemanticCols = s => getSemanticDisplayColumns(s);
   const sideText = (rows, s) => {
     const keys = K_COLS.map(p => [...new Set(rows.map(d => showVal(d.r[p[s ? 'b' : 'a']])).filter(Boolean))].join(' + ')).filter(Boolean).join(' | ');
     const names = (N_COLS.length ? N_COLS : INFO_COLS.slice(0, 1))
