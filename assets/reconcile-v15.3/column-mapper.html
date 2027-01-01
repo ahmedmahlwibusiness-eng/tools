@@ -94,7 +94,7 @@ function exportSide(side){
   }
   const ws=XLSX.utils.json_to_sheet(out);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'بيانات موحدة');
   ws['!cols']=[{wch:22},{wch:22},{wch:30},{wch:30},{wch:12},{wch:16},{wch:16},{wch:42},{wch:24},{wch:16}];
-  const base=p.file.name.replace(/\\.[^.]+$/,'');
+  const base=p.file.name.replace(/\.[^.]+$/,'');
   const safe=base.replace(/[\\/:*?"<>|]/g,'-');
   XLSX.writeFile(wb,safe+' - مهيأ للمطابقة.xlsx');
  });
