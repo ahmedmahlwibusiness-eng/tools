@@ -4189,9 +4189,9 @@ async function exportExcelReport(){
     ];
     const row=wsMast.addRow(rowValues);
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {
-      center: [1,2,14,15].includes(ci),
-      fmt: [5,6,9,10,11,12,13].includes(ci) ? NUM_FMT : undefined,
-      fill: ci === 14 ? ST_BG[rec.st] : (idx % 2 ? 'FFF7F9FC' : undefined)
+      center: [excelCols.cat,excelCols.currency,excelCols.status,excelCols.rule].includes(ci),
+      fmt: [excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(ci) ? NUM_FMT : undefined,
+      fill: ci === excelCols.status ? ST_BG[rec.st] : (idx % 2 ? 'FFF7F9FC' : undefined)
     }));
     if(STATUS_META[rec.st].isExc) excRows.push({cat: rec.cat, part: rec.part, absDiff: Number.isFinite(diffNet) ? Math.abs(diffNet) : Number.POSITIVE_INFINITY, rNum, st: rec.st, invalid: hasInvalidSide});
   });
@@ -4203,7 +4203,7 @@ async function exportExcelReport(){
   }
   const totRow=wsMast.addRow(totalValues);
   totRow.height = 24;
-  totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[5,6,9,10,11,12,13].includes(ci)?NUM_FMT:undefined}));
+  totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
   wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
   wsMast.columns=[
     22,14,24,36,15,15,
@@ -4221,7 +4221,7 @@ async function exportExcelReport(){
         ...(cell.alignment || {}),
         vertical: 'middle',
         horizontal: [1,2,5,6,9,10,11,12,13].includes(cell.col) ? 'center' : 'right',
-        wrapText: ![5,6,9,10,11,12,13].includes(cell.col)
+        wrapText: ![excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(cell.col)
       };
       cell.border = {
         top: {style:'thin', color:{argb:'FFD9E2F0'}},
