@@ -737,6 +737,7 @@ button[aria-pressed=true]{
 .source-semantic-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-top:10px}
 .source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
 .source-semantic-field select{width:100%;min-width:0}
+.source-semantic-note{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-subtle)}
 .source-semantic-preview{overflow:auto;max-height:220px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
 .source-semantic-preview table{border-collapse:collapse;width:100%;font-size:.78rem;white-space:nowrap}
 .source-semantic-preview th,.source-semantic-preview td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
@@ -3108,8 +3109,9 @@ function renderSourceSemanticEditor(part,side,idx){
  }).join('');
  const chosen=SOURCE_SEMANTIC_FIELDS.filter(([key])=>profile[key]!=='');
  const sample=part.data.slice(0,5);
+ const columnList=part.names.map((name,i)=>'<span class="pill">'+(i+1)+'. '+esc(name)+'</span>').join(' ');
  const preview=chosen.length?'<div class="source-semantic-preview"><table><thead><tr><th>صف المصدر</th>'+chosen.map(([key,label])=>'<th>'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+sample.map(d=>'<tr><td>'+esc(d.n)+'</td>'+chosen.map(([key])=>'<td>'+esc(d.r[Number(profile[key])]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="preview-box">حدد الأعمدة لعرض معاينة الكشف الدلالي لهذه الورقة.</div>';
- return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>تعريف أعمدة هذه الورقة يدوياً</strong><span class="pill info">'+chosen.length+' / '+SOURCE_SEMANTIC_FIELDS.length+' حقول محددة</span></div><div class="meta">التعريف مستقل عن بقية الملفات والأوراق. الحقول غير المستخدمة اتركها دون تحديد.</div><div class="source-semantic-fields">'+fields+'</div>'+preview+'</section>';
+ return '<section class="source-semantic-card"><div class="source-semantic-head"><strong>تعريف أعمدة المصدر</strong><span class="pill info">'+chosen.length+' / '+SOURCE_SEMANTIC_FIELDS.length+' حقول محددة</span></div><div class="meta"><b>الملف:</b> '+esc(part.fileName||'—')+'　 <b>الورقة:</b> '+esc(part.sheetName||'—')+'　 <b>صفوف البيانات:</b> '+part.data.length+'　 <b>أعمدة:</b> '+part.names.length+'</div><div class="meta">هذا تعريف مستقل لهذه الورقة فقط. أسماء الأعمدة المكتشفة:</div><div class="source-semantic-note">'+columnList+'</div><div class="source-semantic-fields">'+fields+'</div>'+preview+'</section>';
 }
 function updateSourceSemanticField(side,idx,key,value){
  const part=P[side]?.[idx];if(!part)return;
@@ -3501,7 +3503,7 @@ function renderMapping(){
   if(!semanticColumnMap[0]) semanticColumnMap[0] = guessSemanticColumnMap(0);
   if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
   const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
-  const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'تعريف أعمدة الطرف الأول' : 'تعريف أعمدة الطرف الثاني') + '</strong><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div>' + semanticPreview(side) + '</section>';
+  const semanticPanel = side => '<section class="preview-box" style="margin:10px 0;padding:12px"><strong>' + (side === 0 ? 'الربط النهائي للكشف الموحد مع محرك المطابقة — الطرف الأول' : 'الربط النهائي للكشف الموحد مع محرك المطابقة — الطرف الثاني') + '</strong><div class="meta">هذا ليس تعريفاً جديداً لكل ملف؛ إنه ربط واحد للكشف الموحّد بعد جمع أوراق الطرف. تعريف كل ملف وورقة يتم في خطوة تجهيز المصادر أعلاه.</div><div class="grid-2" style="margin-top:8px">' + SEMANTIC_COLUMN_DEFS.map(([key,label]) => '<label>' + label + '<select data-semantic-side="' + side + '" data-semantic-key="' + key + '" style="width:100%">' + semanticOptions(side,semanticColumnMap[side][key]) + '</select></label>').join('') + '</div>' + semanticPreview(side) + '</section>';
   const semanticPreview = side => {
     const data=F[side].data.slice(0,15), extra=getSemanticDisplayColumns(side);
     const headers=F[side].names.map((name,i)=>'<th data-preview-side="'+side+'" data-preview-col="'+i+'"><small>#'+(i+1)+'</small><br>'+esc(name)+'</th>').join('')+
@@ -3530,7 +3532,7 @@ function renderMapping(){
   ];
 
   box.innerHTML = `
-    <h2><span class="step-badge">2</span> مراجعة الأعمدة، تصنيف الحسابات، وقواعد المحرك</h2>
+    <h2><span class="step-badge">2</span> ربط الكشف الموحّد بمحرك المطابقة ومراجعة قواعد المحرك</h2>
     <div class="row">
       <label>وضع المطابقة:
         <select id="cfgMode">
