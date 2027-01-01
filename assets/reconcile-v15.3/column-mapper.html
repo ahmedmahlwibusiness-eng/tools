@@ -23,8 +23,8 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}th,td{b
 <body><main>
 <header class="hero"><h1>معالج تعريف أعمدة ملفات المطابقة</h1><p>ارفع ملفات كل طرف، وحدد بنفسك وظيفة الأعمدة. لا يغيّر هذا المعالج محرك المطابقة؛ بل يجهّز نسخة موحّدة من البيانات لرفعها إلى المحرك الحالي.</p></header>
 <div class="card"><h2>طريقة العمل</h2><div class="muted">1) اختر ملفات الطرف الأول والثاني. 2) لكل ملف اختر الورقة وصف العناوين ثم اربط الأعمدة. 3) راجع المعاينة ونزّل ملفاً موحداً لكل طرف. 4) ارفع الملفين الناتجين إلى أداة المطابقة الحالية.</div><p class="muted warning">ملاحظة: المعالج لا يقرر تلقائياً أي حساب رئيسي أو فرعي؛ أنت تحدد ذلك لكل ملف. لا يتم تعديل الملفات الأصلية.</p></div>
-<section class="card side"><h2>الطرف الأول</h2><div class="upload"><input id="filesA" type="file" multiple accept=".xlsx,.xls,.csv"><div class="muted">يمكن اختيار ملف واحد أو عدة ملفات بتنسيقات مختلفة.</div></div><div id="panelsA"></div><div class="actions"><button class="primary" id="exportA" disabled>تنزيل بيانات الطرف الأول الموحدة</button></div><div id="statusA" class="status muted">لم يتم اختيار ملفات.</div></section>
-<section class="card side b"><h2>الطرف الثاني</h2><div class="upload"><input id="filesB" type="file" multiple accept=".xlsx,.xls,.csv"><div class="muted">يمكن أن تختلف أسماء الأعمدة وترتيبها عن الطرف الأول وعن بقية الملفات.</div></div><div id="panelsB"></div><div class="actions"><button class="primary" id="exportB" disabled>تنزيل بيانات الطرف الثاني الموحدة</button></div><div id="statusB" class="status muted">لم يتم اختيار ملفات.</div></section>
+<section class="card side"><h2>الطرف الأول</h2><div class="upload"><input id="filesA" type="file" multiple accept=".xlsx,.xls,.csv"><div class="muted">يمكن اختيار ملف واحد أو عدة ملفات بتنسيقات مختلفة.</div></div><div id="panelsA"></div><div class="actions"><button class="primary" id="exportA" disabled>تجهيز وتنزيل ملفات الطرف الأول</button></div><div id="statusA" class="status muted">لم يتم اختيار ملفات.</div></section>
+<section class="card side b"><h2>الطرف الثاني</h2><div class="upload"><input id="filesB" type="file" multiple accept=".xlsx,.xls,.csv"><div class="muted">يمكن أن تختلف أسماء الأعمدة وترتيبها عن الطرف الأول وعن بقية الملفات.</div></div><div id="panelsB"></div><div class="actions"><button class="primary" id="exportB" disabled>تجهيز وتنزيل ملفات الطرف الثاني</button></div><div id="statusB" class="status muted">لم يتم اختيار ملفات.</div></section>
 <div class="card"><h2>الحقول التي سينشئها المعالج</h2><div class="tablewrap"><table><thead><tr><th>الحقل الموحد</th><th>وظيفته</th></tr></thead><tbody>
 <tr><td>رقم الحساب الرئيسي</td><td>رمز أو رقم الحساب الأعلى، إن وجد</td></tr><tr><td>رقم الحساب الفرعي</td><td>رمز الحساب التحليلي أو التفصيلي، إن وجد</td></tr><tr><td>اسم الحساب الرئيسي</td><td>اسم الحساب الأعلى، إن وجد</td></tr><tr><td>اسم الحساب الفرعي</td><td>اسم الحساب التحليلي أو التفصيلي، إن وجد</td></tr><tr><td>العملة</td><td>عملة السجل أو نطاقه</td></tr><tr><td>مدين / دائن</td><td>القيم المالية كلٌ في عموده</td></tr><tr><td>مصدر الملف / الورقة / الصف</td><td>تتبّع المصدر الأصلي لكل سجل</td></tr></tbody></table></div></div>
 </main>
@@ -83,21 +83,20 @@ async function loadSide(side,fileList){
  }catch(err){host.textContent='تعذر قراءة الملفات: '+err.message;document.getElementById('export'+side).disabled=true}
 }
 function exportSide(side){
- const out=[];
- states[side].forEach(p=>{
-  const start=p.headerRow;for(let i=start;i<p.rows.length;i++){
+ const count=states[side].length;
+ states[side].forEach((p,idx)=>{
+  const out=[];
+  for(let i=p.headerRow;i<p.rows.length;i++){
    const r=p.rows[i]||[];const val=k=>p.map[k]>=0?(r[p.map[k]]??''):'';
    const hasAny=[val('mainCode'),val('subCode'),val('mainName'),val('subName'),val('debit'),val('credit')].some(x=>String(x??'').trim()!=='');
    if(!hasAny)continue;
-   out.push({'رقم الحساب الرئيسي':val('mainCode'),'رقم الحساب الفرعي':val('subCode'),'اسم الحساب الرئيسي':val('mainName'),'اسم الحساب الفرعي':val('subName'),'العملة':val('currency'),'مدين':val('debit'),'دائن':val('credit'),'مصدر الملف':p.file.name,'مصدر الورقة':p.sheet,'رقم الصف الأصلي':i+1});
+   out.push({'رقم الحساب الرئيسي':val('mainCode'),'رقم الحساب الفرعي':val('subCode'),'اسم الحساب الرئيسي':val('mainName'),'اسم الحساب الفرعي':val('subName'),'العملة':val('currency'),'مدين':val('debit'),'دائن':val('credit'),'مصدر الملف الأصلي':p.file.name,'مصدر الورقة الأصلي':p.sheet,'رقم الصف الأصلي':i+1});
   }
+  const ws=XLSX.utils.json_to_sheet(out);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'بيانات موحدة');
+  ws['!cols']=[{wch:22},{wch:22},{wch:30},{wch:30},{wch:12},{wch:16},{wch:16},{wch:42},{wch:24},{wch:16}];
+  const base=p.file.name.replace(/\\.[^.]+$/,'');
+  const safe=base.replace(/[\\/:*?"<>|]/g,'-');
+  XLSX.writeFile(wb,safe+' - مهيأ للمطابقة.xlsx');
  });
- const ws=XLSX.utils.json_to_sheet(out);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'بيانات موحدة');
- ws['!cols']=[{wch:22},{wch:22},{wch:30},{wch:30},{wch:12},{wch:16},{wch:16},{wch:42},{wch:22},{wch:16}];
- XLSX.writeFile(wb,side==='A'?'بيانات-الطرف-الأول-موحدة.xlsx':'بيانات-الطرف-الثاني-موحدة.xlsx');
-}
-document.getElementById('filesA').addEventListener('change',e=>loadSide('A',e.target.files));
-document.getElementById('filesB').addEventListener('change',e=>loadSide('B',e.target.files));
-document.getElementById('exportA').addEventListener('click',()=>exportSide('A'));
-document.getElementById('exportB').addEventListener('click',()=>exportSide('B'));
-</script></body></html>
+ document.getElementById('status'+side).innerHTML='<span class="ok">تم تجهيز '+count+' ملف/ملفات مستقلة.</span> ارفع كل ملف ناتج إلى الطرف نفسه في محرك المطابقة؛ سيبقى كل ملف مصدراً مستقلاً، مع حفظ اسم الملف والورقة والصف الأصلي داخل البيانات.';
+}>
