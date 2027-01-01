@@ -60,6 +60,7 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /...displayFields\.map\(x=>x\.label\)/);
   assert.match(source, /displayFields\.map\(x=>showVal\(d\.r\[x\.index\]/);
   assert.match(source, /function getSemanticDisplayColumns\(side\)/);
+  assert.match(source, /const visibleSemanticCols = s => getSemanticDisplayColumns\(s\)/);
   assert.match(source, /INLINE_SEMANTIC_FIELDS\.filter/);
   assert.match(source, /applySemanticColumnMapping/);
   assert.match(source, /semanticNetIndex/);
