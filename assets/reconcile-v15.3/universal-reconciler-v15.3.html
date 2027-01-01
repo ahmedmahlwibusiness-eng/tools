@@ -738,6 +738,7 @@ button[aria-pressed=true]{
 .source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
 .source-semantic-field select{width:100%;min-width:0}
 .source-semantic-note{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-subtle)}
+.inline-map-head{display:grid;gap:6px;min-width:150px;white-space:normal}.inline-map-head select{width:100%;max-width:220px;font-size:.78rem}
 .source-semantic-preview{overflow:auto;max-height:220px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
 .source-semantic-preview table{border-collapse:collapse;width:100%;font-size:.78rem;white-space:nowrap}
 .source-semantic-preview th,.source-semantic-preview td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
@@ -1556,11 +1557,11 @@ function parsePartitionMap(text){
 const SEMANTIC_COLUMN_DEFS = [
  ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب الفرعي / التحليلي'],
  ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب الفرعي / التحليلي'],
- ['debit','مدين'],['credit','دائن'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ']
+ ['debit','مدين'],['credit','دائن'],['balance','الرصيد / المبلغ'],['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
 ];
 function guessSemanticColumnMap(sideIdx){
  const cols=F[sideIdx]?F[sideIdx].cols:[];const pick=re=>{const c=cols.find(x=>re.test(x.name));return c?c.i:'';};
- const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i)};
+ const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i),reference:pick(/مرجع|reference|voucher|document.?no/i)};
  if(m.mainCode!==''&&m.mainCode===m.analyticCode)m.analyticCode='';if(m.mainName!==''&&m.mainName===m.analyticName)m.analyticName='';return m;
 }
 function ensureSemanticNetColumn(sideIdx){
@@ -1591,8 +1592,10 @@ function applySemanticColumnMapping(opts={}){
  const add=(role,key,label)=>{const a=semanticColumnMap[0][key],b=semanticColumnMap[1][key];if(a!==''&&b!==''&&a!=null&&b!=null)out.push({role,a:Number(a),b:Number(b),semanticGenerated:true,semanticLabel:label});};
  add('key','mainCode','رقم الحساب الرئيسي');add('key','analyticCode','رقم الحساب التحليلي');
  add('name','mainName','اسم الحساب الرئيسي');add('name','analyticName','اسم الحساب التحليلي');
- add('partition','currency','العملة');add('partition','branch','الفرع / الوحدة');add('date','date','التاريخ');
+ add('partition','currency','العملة');add('partition','branch','الفرع / الوحدة');add('date','date','التاريخ');add('key','reference','المرجع');
+ const ba=semanticColumnMap[0].balance,bb=semanticColumnMap[1].balance;
  if(na>=0&&nb>=0)out.push({role:'amount',a:na,b:nb,semanticGenerated:true,semanticLabel:'صافي المدين − الدائن'});
+ else if(ba!==''&&ba!=null&&bb!==''&&bb!=null)out.push({role:'amount',a:Number(ba),b:Number(bb),semanticGenerated:true,semanticLabel:'الرصيد / المبلغ'});
  // Keep manually added mappings, while refreshing only the generated semantic links.
  pairs=[...pairs.filter(p=>!p.semanticGenerated),...out];
  applyDocType();
