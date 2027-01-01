@@ -29,8 +29,8 @@ test('all tools remain visible while access stays permission-gated and beta prev
   assert.ok(core.includes("TOOLS.forEach(function(t){\n    var granted=ids.indexOf(t.id)>=0;"));
   assert.ok(core.includes("accessible:granted||t.previewOnly===true,beta:t.beta===true"));
   assert.ok(core.includes("tool-card tool-card-locked"));
-  assert.ok(core.includes("u:'overtime-beta.html'"));
-  assert.ok(core.includes("beta:true,previewOnly:true"));
+  assert.ok(core.includes("u:'overtime.html'"));
+  assert.ok(!core.includes("u:'overtime-beta.html'"));
   assert.ok(existsSync(new URL('../overtime-beta.html', import.meta.url)));
   const preview = readFileSync(new URL('../overtime-beta.html', import.meta.url), 'utf8');
   assert.ok(preview.includes('هذه معاينة مرئية'));

@@ -86,6 +86,10 @@ class_name = "EmployeeGoalsStore"
 name = "GUEST_LINK_STORE"
 class_name = "GuestLinkStore"
 
+[[durable_objects.bindings]]
+name = "OVERTIME_PAY_STORE"
+class_name = "OvertimePayStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -173,6 +177,10 @@ class_name = "EmployeeGoalsStore"
 name = "GUEST_LINK_STORE"
 class_name = "GuestLinkStore"
 
+[[previews.durable_objects.bindings]]
+name = "OVERTIME_PAY_STORE"
+class_name = "OvertimePayStore"
+
 [assets]
 directory = "../"
 base_path = "/tools"
@@ -199,3 +207,7 @@ new_sqlite_classes = ["EmployeeGoalsStore"]
 [[migrations]]
 tag = "v9"
 new_sqlite_classes = ["GuestLinkStore"]
+
+[[migrations]]
+tag = "v10"
+new_sqlite_classes = ["OvertimePayStore"]

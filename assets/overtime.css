@@ -92,3 +92,26 @@
   .ot-table th,.ot-table td{font-size:8px;padding:4px;white-space:normal}
   body{background:#fff!important;color:#000!important}
 }
+
+/* Final release additions: dialog modal, quick entry rows, bulk bar, preview panel, returned banner */
+.ot-dialog{border:0;border-radius:16px;padding:0;max-width:560px;width:min(94vw,560px);box-shadow:0 24px 64px #081e2a45;background:#fff;color:var(--ot-ink)}
+.ot-dialog::backdrop{background:#091e2a70;backdrop-filter:blur(2px)}
+.ot-dialog-body{padding:20px 22px}
+.ot-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--ot-line);background:#f7fbfb;border-radius:16px 16px 0 0}
+.ot-dialog-head h3{margin:0;font-size:17px}
+.ot-dialog-close{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--ot-muted);padding:4px 8px;border-radius:8px}
+.ot-dialog-close:hover{background:#e7eff1;color:var(--ot-ink)}
+.ot-dialog-summary{background:#f3f8f8;border:1px solid var(--ot-line);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13px;line-height:1.8}
+.ot-dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--ot-line);background:#fbfdfd;border-radius:0 0 16px 16px}
+.ot-quick-row{display:grid;grid-template-columns:1.4fr 1.15fr 1.15fr .65fr .75fr 1.2fr auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--ot-line);border-radius:12px;background:#fbfdfd;margin-bottom:8px}
+.ot-row-remove{border:1px solid #e5c2c2;background:#fffafa;color:var(--ot-danger);border-radius:9px;height:40px;width:38px;cursor:pointer;font-size:18px;font-weight:700}
+.ot-bulk-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:end;padding:12px;border:1px solid #cde2e3;border-radius:12px;background:#eef6f6;margin:10px 0 14px}
+.ot-preview-panel{margin:14px 0;padding:14px;border:1px solid #bde0d8;border-radius:12px;background:#f3fbf9}
+.ot-preview-warnings{margin:8px 0 0;padding:10px 14px;border-radius:10px;background:#fff7e6;border:1px solid #ecd49d;color:#78530d;font-size:12px;line-height:1.8}
+.ot-return-banner{padding:12px 15px;border-radius:12px;background:#fff6e5;border:1px solid #ebd096;color:#734f0b;margin:10px 0 14px;line-height:1.8;font-size:13px}
+.ot-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ot-subtabs button{border:1px solid var(--ot-line);border-radius:9px;padding:8px 14px;background:#f7fbfb;cursor:pointer;font:inherit;font-size:13px}
+.ot-subtabs button.active{background:var(--ot-deep);color:#fff;border-color:var(--ot-deep);font-weight:700}
+.ot-import-hint{font-size:12px;color:var(--ot-muted);line-height:1.8;margin:0 0 8px}
+@media(max-width:1050px){.ot-quick-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-bulk-bar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.ot-quick-row,.ot-bulk-bar{grid-template-columns:1fr}}

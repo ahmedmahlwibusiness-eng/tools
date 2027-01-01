@@ -4,7 +4,8 @@ import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from 
 import { CustodyStore } from "./custody-store.js";
 import { EmployeeGoalsStore } from "./employee-goals-store.js";
 import { GuestLinkStore } from "./guest-link-store.js";
-export { CustodyStore, EmployeeGoalsStore, GuestLinkStore };
+import { OvertimePayStore } from "./overtime-store.js";
+export { CustodyStore, EmployeeGoalsStore, GuestLinkStore, OvertimePayStore };
 
 export function isValidIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -3801,7 +3802,42 @@ export default {
         const base = String(env.OVERTIME_API_URL || "").trim();
         const gatewaySecret = String(env.OVERTIME_API_SECRET || "");
         if (!base || gatewaySecret.length < 32) {
-          return json({ error: { message: "لم يتم إعداد خدمة PostgreSQL للأجر الإضافي بعد." } }, 503, cors);
+          if (!env.OVERTIME_PAY_STORE) {
+            return json({ error: { message: "مخزن نظام الأجر الإضافي غير مربوط بخادم الأدوات." } }, 503, cors);
+          }
+          const suffix = url.pathname.replace(/^\/api\/overtime/, "") || "/v1/me";
+          const query = {};
+          url.searchParams.forEach((v, k) => { query[k] = v; });
+          const method = request.method.toUpperCase();
+          let body = {};
+          if (!["GET", "HEAD"].includes(method)) {
+            body = await request.json().catch(() => ({}));
+          }
+          const email = String(identity.email || "").trim().toLowerCase();
+          const isOwner = Boolean(identity.owner || (email && isAdminEmail(email, access, env)));
+          const actor = {
+            key: String(identity.internal ? (identity.username || identity.uid || email) : (email || identity.uid || "")).toLowerCase(),
+            email,
+            username: String(identity.username || ""),
+            displayName: String(identity.displayName || identity.name || identity.username || email || "مستخدم"),
+            isOwner,
+            isAdmin: isOwner || Boolean(identity.role === "admin")
+          };
+          const id = env.OVERTIME_PAY_STORE.idFromName("central-overtime-pay-v1");
+          const stub = env.OVERTIME_PAY_STORE.get(id);
+          const upstream = await stub.fetch("https://overtime.internal/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ method, path: suffix, query, body, actor })
+          });
+          const responseHeaders = new Headers(upstream.headers);
+          responseHeaders.set("Cache-Control", "no-store");
+          Object.entries(cors || {}).forEach(([key, value]) => responseHeaders.set(key, value));
+          return new Response(upstream.body, {
+            status: upstream.status,
+            statusText: upstream.statusText,
+            headers: responseHeaders
+          });
         }
         let service;
         try { service = new URL(base); } catch { service = null; }

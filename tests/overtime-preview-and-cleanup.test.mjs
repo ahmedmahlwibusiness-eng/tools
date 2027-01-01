@@ -10,7 +10,7 @@ const simpleJs = await readFile(new URL('../desktop/client/public/overtime/overt
 test('assets/overtime.js defines renderBatches exactly once and overtime.html uses bumped version', () => {
   const matches = webOvertimeJs.match(/function\s+renderBatches\s*\(/g) || [];
   assert.equal(matches.length, 1, 'duplicate renderBatches definition must be removed');
-  assert.ok(overtimeHtml.includes('assets/overtime.js?v=6'));
+  assert.ok(overtimeHtml.includes('assets/overtime.js?v=7'));
 });
 
 test('desktop overtime API exposes read-only dry-run preview endpoint', () => {

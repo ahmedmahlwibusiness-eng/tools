@@ -70,6 +70,45 @@
     }
     return data;
   }
+  function openDialog(opts) {
+    return new Promise((resolve) => {
+      const dialog = $("#ot-dialog");
+      if (!dialog || typeof dialog.showModal !== "function") { resolve(null); return; }
+      const fieldsHtml = (opts.fields || []).map((f) => {
+        if (f.type === "textarea") {
+          return '<label class="ot-field">' + esc(f.label) + '<textarea name="' + esc(f.name) + '" ' + (f.required ? "required" : "") + '>' + esc(f.value || "") + "</textarea></label>";
+        }
+        if (f.type === "select") {
+          return '<label class="ot-field">' + esc(f.label) + '<select name="' + esc(f.name) + '" ' + (f.required ? "required" : "") + ">" + f.options + "</select></label>";
+        }
+        return '<label class="ot-field">' + esc(f.label) + '<input name="' + esc(f.name) + '" type="' + esc(f.type || "text") + '" value="' + esc(f.value || "") + '" ' + (f.extra || "") + " " + (f.required ? "required" : "") + "></label>";
+      }).join("");
+      dialog.innerHTML =
+        '<form method="dialog" id="ot-dialog-form">' +
+        '<div class="ot-dialog-head"><h3>' + esc(opts.title || "تأكيد") + '</h3><button type="button" class="ot-dialog-close" data-dialog-cancel aria-label="إغلاق">×</button></div>' +
+        '<div class="ot-dialog-body">' +
+        (opts.summary ? '<div class="ot-dialog-summary">' + opts.summary + "</div>" : "") +
+        fieldsHtml + "</div>" +
+        '<div class="ot-dialog-foot"><button type="button" class="ot-button" data-dialog-cancel>إلغاء</button>' +
+        '<button type="submit" class="ot-button ' + esc(opts.confirmStyle || "primary") + '">' + esc(opts.confirmLabel || "تأكيد") + "</button></div></form>";
+      const finish = (val) => {
+        dialog.removeEventListener("cancel", onCancel);
+        if (dialog.open) dialog.close();
+        resolve(val);
+      };
+      const onCancel = (ev) => { ev.preventDefault(); finish(null); };
+      dialog.addEventListener("cancel", onCancel);
+      $$("[data-dialog-cancel]", dialog).forEach((btn) => btn.addEventListener("click", () => finish(null)));
+      $("#ot-dialog-form", dialog).addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const out = {};
+        new FormData(ev.target).forEach((v, k) => { out[k] = String(v).trim(); });
+        finish(out);
+      });
+      dialog.showModal();
+    });
+  }
+
   function message(text, type = "info") {
     messageNode.textContent = text || "";
     messageNode.className = "ot-message " + type;
@@ -257,8 +296,15 @@
       "</tr>"
     ).join("");
     const cols = isAdminReview ? 8 : 7;
+    const canEditReturned = actor.role === "department_head" && (b.status === "draft" || b.status === "returned_for_edit");
+    const returnBanner = b.status === "returned_for_edit"
+      ? '<div class="ot-return-banner"><b>عملية معادة للتعديل:</b> راجع سبب الإرجاع في السجل ثم أضف أو صحّح الورديات واضغط «إعادة الإرسال للمراجعة».</div>'
+      : "";
     let actions = "";
-    if (isAdminReview || isAuditReview) {
+    if (canEditReturned) {
+      actions = button("إضافة وردية للعملية", "add-batch-shift", b.batch_id) +
+        button("إعادة الإرسال للمراجعة", "submit-batch", b.batch_id, "primary");
+    } else if (isAdminReview || isAuditReview) {
       actions = button("اعتماد", "approve-batch", b.batch_id, "primary") +
         button("إرجاع للتعديل", "return-batch", b.batch_id) +
         button("رفض", "reject-batch", b.batch_id, "danger");
@@ -269,7 +315,7 @@
       '<section class="ot-card"><div class="ot-card-head"><div><h2>العملية رقم #' + esc(b.batch_no) +
       "</h2><p class=\"muted\">" + esc(b.department_name) + " · " + day(b.from_date) + " إلى " +
       day(b.to_date) + "</p></div>" + pill(b.status) + "</div>" +
-      '<div class="ot-detail-summary"><span>عدد الورديات: <b>' + shifts.length + "</b></span><span>إجمالي العملية: <b>" +
+      returnBanner + '<div class="ot-detail-summary"><span>عدد الورديات: <b>' + shifts.length + "</b></span><span>إجمالي العملية: <b>" +
       number(b.total_amount || shifts.reduce((n, s) => n + Number(s.amount || 0), 0)) + "</b></span></div>" +
       '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>الوردية</th><th>الغرض</th><th>فعلي</th><th>معادل</th><th>المستحق</th><th>الاستثناء</th>' +
       (isAdminReview ? "<th>إجراء</th>" : "") + "</tr></thead><tbody>" +
@@ -742,31 +788,78 @@
       message("تم الاعتماد ونقل العملية إلى المرحلة التالية.", "success");
       return;
     }
+    if (action === "add-batch-shift") {
+      await loadBase();
+      const ans = await openDialog({
+        title: "إضافة وردية للعملية",
+        confirmLabel: "إضافة الوردية",
+        fields: [
+          { name: "employeeId", label: "الموظف", type: "select", options: employeeOptions(), required: true },
+          { name: "startLocal", label: "بداية العمل", type: "datetime-local", required: true },
+          { name: "endLocal", label: "نهاية العمل", type: "datetime-local", required: true },
+          { name: "purpose", label: "غرض العمل الإضافي", type: "textarea", required: true }
+        ]
+      });
+      if (!ans) return;
+      await api("/api/v1/overtime/batches/" + encodeURIComponent(id) + "/shifts", "POST", ans);
+      await renderBatchDetail(id, "reports");
+      message("تمت إضافة الوردية بنجاح.", "success");
+      return;
+    }
+    if (action === "submit-batch") {
+      const ok = await openDialog({
+        title: "إعادة الإرسال للمراجعة",
+        summary: "سيتم حجز الورديات وإرسال العملية مجدداً إلى الشؤون الإدارية.",
+        confirmLabel: "تأكيد الإرسال"
+      });
+      if (!ok) return;
+      await api("/api/v1/overtime/batches/" + encodeURIComponent(id) + "/submit", "POST", {});
+      await renderBatchDetail(id, "reports");
+      message("تم إرسال العملية للمراجعة بنجاح.", "success");
+      return;
+    }
     if (action === "return-batch" || action === "reject-batch") {
-      const reason = window.prompt(action === "return-batch" ? "سبب الإرجاع للتعديل (إلزامي):" : "سبب الرفض (إلزامي):");
-      if (!reason || !reason.trim()) return;
+      const isRet = action === "return-batch";
+      const ans = await openDialog({
+        title: isRet ? "إرجاع العملية للتعديل" : "رفض العملية",
+        confirmLabel: isRet ? "إرجاع للتعديل" : "تأكيد الرفض",
+        confirmStyle: isRet ? "primary" : "danger",
+        fields: [{ name: "reason", label: isRet ? "سبب الإرجاع للتعديل (إلزامي)" : "سبب الرفض (إلزامي)", type: "textarea", required: true }]
+      });
+      if (!ans || !ans.reason) return;
       await api("/api/v1/overtime/batches/" + encodeURIComponent(id) + "/review", "POST", {
-        action: action === "return-batch" ? "return" : "reject", reason: reason.trim()
+        action: isRet ? "return" : "reject", reason: ans.reason
       });
       await showView("review");
-      message(action === "return-batch" ? "تم إرجاع العملية للتعديل." : "تم رفض العملية.", "success");
+      message(isRet ? "تم إرجاع العملية للتعديل." : "تم رفض العملية.", "success");
       return;
     }
     if (action === "pay-batch") {
-      const reference = window.prompt("أدخل رقم سند الصرف:");
-      if (!reference || !reference.trim()) return;
-      await api("/api/v1/overtime/batches/" + encodeURIComponent(id) + "/payment", "POST", { reference: reference.trim() });
+      const ans = await openDialog({
+        title: "إثبات الصرف",
+        summary: "أدخل رقم سند الصرف لتوثيق اكتمال العملية.",
+        confirmLabel: "تسجيل الصرف",
+        fields: [{ name: "reference", label: "رقم سند الصرف (إلزامي)", type: "text", required: true }]
+      });
+      if (!ans || !ans.reference) return;
+      await api("/api/v1/overtime/batches/" + encodeURIComponent(id) + "/payment", "POST", { reference: ans.reference });
       await showView("review");
       message("تم إثبات الصرف بنجاح.", "success");
       return;
     }
     if (action === "override-shift") {
-      const multiplier = window.prompt("معامل الاستثناء من 1 إلى 5:", "2");
-      if (multiplier === null) return;
-      const reason = window.prompt("سبب الاستثناء:");
-      if (!reason || !reason.trim()) return;
+      const ans = await openDialog({
+        title: "تجاوز معامل الوردية",
+        summary: "يُوثّق التجاوز في سجل التدقيق مع السبب.",
+        confirmLabel: "اعتماد الاستثناء",
+        fields: [
+          { name: "multiplier", label: "معامل الاستثناء من 1 إلى 5", type: "number", value: "2", extra: 'min="1" max="5" step="0.05"', required: true },
+          { name: "reason", label: "سبب الاستثناء (إلزامي)", type: "textarea", required: true }
+        ]
+      });
+      if (!ans || !ans.reason) return;
       await api("/api/v1/overtime/shifts/" + encodeURIComponent(id) + "/override", "POST", {
-        multiplier, reason: reason.trim()
+        multiplier: ans.multiplier, reason: ans.reason
       });
       await renderBatchDetail(selectedBatch.batch_id, "review");
       message("تم إعادة الاحتساب وتوثيق الاستثناء.", "success");

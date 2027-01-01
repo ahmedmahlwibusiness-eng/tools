@@ -58,3 +58,13 @@
 .ot-preview-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:13px;color:#0f172a}
 .ot-quick-row.is-conflict,.ot-table tr.is-conflict td{background:#fef2f2!important;border-color:#fca5a5!important}
 .ot-pill.bad{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+
+.ot-dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:min(94vw,520px);box-shadow:0 24px 64px #081e2a45;background:#fff;color:#173747}
+.ot-dialog::backdrop{background:#091e2a70;backdrop-filter:blur(2px)}
+.ot-dialog-head{display:flex;justify-content:space-between;align-items:center;padding:15px 20px;border-bottom:1px solid #dce6e9;background:#f7fbfb;border-radius:16px 16px 0 0}
+.ot-dialog-head h3{margin:0;font-size:17px}
+.ot-dialog-close{border:0;background:transparent;font-size:22px;cursor:pointer;color:#667b87;padding:2px 8px;border-radius:8px}
+.ot-dialog-body{padding:18px 20px;display:grid;gap:12px}
+.ot-dialog-summary{background:#f3f8f8;border:1px solid #dce6e9;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.8}
+.ot-dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #dce6e9;background:#fbfdfd;border-radius:0 0 16px 16px}
+.ot-return-banner{padding:12px 14px;border-radius:11px;background:#fff6e5;border:1px solid #ebd096;color:#734f0b;margin:10px 0;font-size:13px;line-height:1.8}
