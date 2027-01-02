@@ -4104,52 +4104,51 @@ async function exportExcelReport(){
   const excelSemanticCols0 = getSemanticDisplayColumns(0);
   const excelSemanticCols1 = getSemanticDisplayColumns(1);
   const excelColLetter = n => { let s=''; while(n){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
-  // Layout is contiguous by party: party 1 core fields + its approved fields,
-  // then party 2 core fields + its approved fields, followed by differences/review.
+  // Visible summary columns contain only approved fields for each party.
+  // Legacy source/name/debit/credit values are retained in hidden helper columns for formulas/audit.
   const excelCols = {
-    cat:1, currency:2, src0:3, name0:4, debit0:5, credit0:6,
-    sem0Start:7,
-    src1:7+excelSemanticCols0.length, name1:8+excelSemanticCols0.length,
-    debit1:9+excelSemanticCols0.length, credit1:10+excelSemanticCols0.length,
-    sem1Start:11+excelSemanticCols0.length,
-    diffDebit:11+excelSemanticCols0.length+excelSemanticCols1.length,
-    diffCredit:12+excelSemanticCols0.length+excelSemanticCols1.length,
-    diffNet:13+excelSemanticCols0.length+excelSemanticCols1.length,
-    status:14+excelSemanticCols0.length+excelSemanticCols1.length,
-    rule:15+excelSemanticCols0.length+excelSemanticCols1.length,
-    note:16+excelSemanticCols0.length+excelSemanticCols1.length
+    cat:1,currency:2,sem0Start:3,sem1Start:3+excelSemanticCols0.length,
+    total0:3+excelSemanticCols0.length+excelSemanticCols1.length,
+    total1:4+excelSemanticCols0.length+excelSemanticCols1.length,
+    diffNet:5+excelSemanticCols0.length+excelSemanticCols1.length,
+    status:6+excelSemanticCols0.length+excelSemanticCols1.length,
+    rule:7+excelSemanticCols0.length+excelSemanticCols1.length,
+    note:8+excelSemanticCols0.length+excelSemanticCols1.length
   };
-  const excelSummaryLastCol = excelCols.note;
+  const excelSummaryLastCol=excelCols.note;
+  const excelHelperStart=excelSummaryLastCol+1;
+  Object.assign(excelCols,{
+    src0:excelHelperStart,name0:excelHelperStart+1,debit0:excelHelperStart+2,credit0:excelHelperStart+3,
+    src1:excelHelperStart+4,name1:excelHelperStart+5,debit1:excelHelperStart+6,credit1:excelHelperStart+7
+  });
+  const excelHelperLastCol=excelHelperStart+7;
   const wsCtrl = wb.addWorksheet('فحص_الرقابي',    {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsSrc  = wb.addWorksheet('مصادر_البيانات', {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsList = wb.addWorksheet('قوائم_المساعد',  {state:'veryHidden'});
 
-  // ---- الخلاصة: كل الحقول المعتمدة داخل مجموعة الطرف نفسه ----
-  const c0Start=3, c0End=6+excelSemanticCols0.length;
-  const c1Start=c0End+1, c1End=c1Start+3+excelSemanticCols1.length;
-  const diffStart=c1End+1, diffEnd=diffStart+2, reviewStart=diffEnd+1;
+  // ---- الخلاصة: عرض الحقول المعتمدة فقط داخل كل طرف ----
+  const c0Start=excelCols.sem0Start, c0End=excelCols.sem0Start+Math.max(1,excelSemanticCols0.length)-1;
+  const c1Start=excelCols.sem1Start, c1End=excelCols.sem1Start+Math.max(1,excelSemanticCols1.length)-1;
+  const resultStart=excelCols.total0, resultEnd=excelCols.note;
   wsMast.mergeCells(1,1,1,2); wsMast.getCell(1,1).value='التصنيف والعملة'; styleCell(wsMast.getCell(1,1),{center:true,bold:true,color:'FFFFFFFF',fill:'FF143577'});
-  wsMast.mergeCells(1,c0Start,1,c0End); wsMast.getCell(1,c0Start).value=side0Title; styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});
-  wsMast.mergeCells(1,c1Start,1,c1End); wsMast.getCell(1,c1Start).value=side1Title; styleCell(wsMast.getCell(1,c1Start),{center:true,bold:true,fill:'FFE2EFDA',wrap:true});
-  wsMast.mergeCells(1,diffStart,1,diffEnd); wsMast.getCell(1,diffStart).value='الفارق'; styleCell(wsMast.getCell(1,diffStart),{center:true,bold:true,fill:'FFFFC000'});
-  wsMast.mergeCells(1,reviewStart,1,excelCols.note); wsMast.getCell(1,reviewStart).value='النتيجة والتدقيق'; styleCell(wsMast.getCell(1,reviewStart),{center:true,bold:true,color:'FFFFFFFF',fill:'FF2D3C4B'});
+  if(excelSemanticCols0.length){wsMast.mergeCells(1,c0Start,1,c0End);wsMast.getCell(1,c0Start).value=side0Title;styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});}
+  else {wsMast.getCell(1,c0Start).value=side0Title;styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});}
+  if(excelSemanticCols1.length){wsMast.mergeCells(1,c1Start,1,c1End);wsMast.getCell(1,c1Start).value=side1Title;styleCell(wsMast.getCell(1,c1Start),{center:true,bold:true,fill:'FFE2EFDA',wrap:true});}
+  else {wsMast.getCell(1,c1Start).value=side1Title;styleCell(wsMast.getCell(1,c1Start),{center:true,bold:true,fill:'FFE2EFDA',wrap:true});}
+  wsMast.mergeCells(1,resultStart,1,resultEnd);wsMast.getCell(1,resultStart).value='نتيجة المطابقة والتدقيق';styleCell(wsMast.getCell(1,resultStart),{center:true,bold:true,color:'FFFFFFFF',fill:'FF2D3C4B'});
   wsMast.getRow(1).height=38;
 
-  const multiFileSide0=getSideFileCount(0)>1, multiFileSide1=getSideFileCount(1)>1;
-  const headers=[
-    'الفئة','العملة / النطاق',
-    multiFileSide0?'الملف المصدر 1':'المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1',
-    ...excelSemanticCols0.map(col=>col.label),
-    multiFileSide1?'الملف المصدر 2':'المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2',
-    ...excelSemanticCols1.map(col=>col.label),
-    'فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة'
-  ];
-  const rH2=wsMast.addRow(headers); rH2.height=32;
+  const headers=['الفئة','العملة / النطاق',
+    ...(excelSemanticCols0.length?excelSemanticCols0.map(col=>col.label):['لا توجد حقول معتمدة']),
+    ...(excelSemanticCols1.length?excelSemanticCols1.map(col=>col.label):['لا توجد حقول معتمدة']),
+    'صافي الطرف الأول','صافي الطرف الثاني','صافي الفارق','التصنيف','القاعدة','ملاحظة'];
+  const rH2=wsMast.addRow(headers);rH2.height=32;
   rH2.eachCell((cell,ci)=>{
-    const side0=ci>=c0Start&&ci<=c0End, side1=ci>=c1Start&&ci<=c1End;
+    const side0=ci>=c0Start&&ci<=c0Start+Math.max(1,excelSemanticCols0.length)-1;
+    const side1=ci>=c1Start&&ci<=c1Start+Math.max(1,excelSemanticCols1.length)-1;
     styleCell(cell,{center:true,bold:true,color:'FFFFFFFF',fill:side0?'FFB85C38':side1?'FF4F8A63':'FF1F4E78',wrap:true});
   });
-
+  ['مصدر الطرف الأول','اسم الطرف الأول','مدين الطرف الأول','دائن الطرف الأول','مصدر الطرف الثاني','اسم الطرف الثاني','مدين الطرف الثاني','دائن الطرف الثاني'].forEach((h,i)=>{wsMast.getCell(2,excelHelperStart+i).value=h;});
   const excRows = [];
   const getSideDC = (rows, s) => {
     if(!hasAmt) return [null, null];
@@ -4173,15 +4172,15 @@ async function exportExcelReport(){
     const diffNet = hasInvalidSide ? 'غير مكتمل' : Math.round((((dr1||0)-(cr1||0)) - ((dr2||0)-(cr2||0))) * 100) / 100;
     const semanticValues0 = excelSemanticCols0.map(col => [...new Set(rec.as.map(d=>String(d?.r?.[col.index]??'').trim()).filter(Boolean))].join(' + '));
     const semanticValues1 = excelSemanticCols1.map(col => [...new Set(rec.bs.map(d=>String(d?.r?.[col.index]??'').trim()).filter(Boolean))].join(' + '));
+    const net0=hasInvalidSide?'غير مكتمل':Math.round(((dr1||0)-(cr1||0))*100)/100;
+    const net1=hasInvalidSide?'غير مكتمل':Math.round(((dr2||0)-(cr2||0))*100)/100;
     const rowValues=[
-      rec.cat,rec.part,s0.src,s0.nm,dr1,cr1,
-      ...semanticValues0,
-      s1.src,s1.nm,dr2,cr2,
-      ...semanticValues1,
-      hasInvalidSide?'غير مكتمل':{formula:`ROUND(N(${excelColLetter(excelCols.debit0)}${rNum})-N(${excelColLetter(excelCols.debit1)}${rNum}),2)`,result:Math.round(((dr1||0)-(dr2||0))*100)/100},
-      hasInvalidSide?'غير مكتمل':{formula:`ROUND(N(${excelColLetter(excelCols.credit0)}${rNum})-N(${excelColLetter(excelCols.credit1)}${rNum}),2)`,result:Math.round(((cr1||0)-(cr2||0))*100)/100},
-      hasInvalidSide?'غير مكتمل':{formula:`ROUND((N(${excelColLetter(excelCols.debit0)}${rNum})-N(${excelColLetter(excelCols.credit0)}${rNum}))-(N(${excelColLetter(excelCols.debit1)}${rNum})-N(${excelColLetter(excelCols.credit1)}${rNum})),2)`,result:diffNet},
-      STATUS_META[rec.st].label,rec.rule,[rec.customNote,rec.why,hasInvalidSide?'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.':''].filter(Boolean).join(' — ')
+      rec.cat,rec.part,
+      ...(excelSemanticCols0.length?semanticValues0:['']),
+      ...(excelSemanticCols1.length?semanticValues1:['']),
+      net0,net1,hasInvalidSide?'غير مكتمل':{formula:`ROUND(${excelColLetter(excelCols.total0)}${rNum}-${excelColLetter(excelCols.total1)}${rNum},2)`,result:diffNet},
+      STATUS_META[rec.st].label,rec.rule,[rec.customNote,rec.why,hasInvalidSide?'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.':''].filter(Boolean).join(' — '),
+      s0.src,s0.nm,dr1,cr1,s1.src,s1.nm,dr2,cr2
     ];
     const row=wsMast.addRow(rowValues);
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {
@@ -4192,22 +4191,23 @@ async function exportExcelReport(){
     if(STATUS_META[rec.st].isExc) excRows.push({cat: rec.cat, part: rec.part, absDiff: Number.isFinite(diffNet) ? Math.abs(diffNet) : Number.POSITIVE_INFINITY, rNum, st: rec.st, invalid: hasInvalidSide});
   });
 
-  const totalValues=Array(excelSummaryLastCol).fill('');
+  const totalValues=Array(excelHelperLastCol).fill('');
   totalValues[0]='الإجمالي (SUBTOTAL)';
-  for(const col of [excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet]){
-    const letter=excelColLetter(col); totalValues[col-1]={formula:`SUBTOTAL(9,${letter}3:${letter}${LAST_ROW})`};
+  for(const col of [excelCols.total0,excelCols.total1,excelCols.diffNet,excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1]){
+    const letter=excelColLetter(col);totalValues[col-1]={formula:`SUBTOTAL(9,${letter}3:${letter}${LAST_ROW})`};
   }
   const totRow=wsMast.addRow(totalValues);
   totRow.height = 24;
   totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
   wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
   wsMast.columns=[
-    22,14,24,36,15,15,
-    ...excelSemanticCols0.map(()=>20),
-    24,36,15,15,
-    ...excelSemanticCols1.map(()=>20),
-    14,14,15,22,24,44
+    22,14,
+    ...(excelSemanticCols0.length?excelSemanticCols0.map(()=>22):[22]),
+    ...(excelSemanticCols1.length?excelSemanticCols1.map(()=>22):[22]),
+    17,17,17,22,24,44,
+    24,36,15,15,24,36,15,15
   ].map(w=>({width:w}));
+  for(let col=excelHelperStart;col<=excelHelperLastCol;col++) wsMast.getColumn(col).hidden=true;
   // Match the browser's grouped, readable comparison grid in Excel: wrapped text,
   // consistent vertical alignment, row spacing, and clear cell borders.
   wsMast.eachRow({includeEmpty:true}, (row, rowNumber) => {
@@ -4216,7 +4216,7 @@ async function exportExcelReport(){
       cell.alignment = {
         ...(cell.alignment || {}),
         vertical: 'middle',
-        horizontal: [1,2,5,6,9,10,11,12,13].includes(cell.col) ? 'center' : 'right',
+        horizontal: [excelCols.cat,excelCols.currency,excelCols.total0,excelCols.total1,excelCols.diffNet,excelCols.status,excelCols.rule].includes(cell.col) ? 'center' : 'right',
         wrapText: ![excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(cell.col)
       };
       cell.border = {
