@@ -25,7 +25,7 @@ test('reconciliation hub embeds the reconciler without ResizeObserver feedback l
   assert.match(hub, /محرك المطابقة الشامل/);
   assert.match(hub, /universal-reconciler-v15\.3\.html\?v=\d+/);
   assert.match(hub, /tg-universal-reconciler-height/);
-  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=10/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=14/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
@@ -45,6 +45,9 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /tg-universal-reconciler-height/);
   assert.match(source, /protectWorkbookFormulas/);
   assert.match(source, /rowSourceDisplay/);
+  assert.match(source, /\.drop-file-input\{display:block!important;position:absolute;inset:0/);
+  assert.match(source, /e\.target\.value = ''; \/\/ allow selecting the same file again/);
+  assert.match(source, /\+'<div class="source-semantic-pickers">/);
 
   assert.match(source, /INLINE_SEMANTIC_FIELDS/);
   assert.match(source, /renderInlineColumnPreview/);
