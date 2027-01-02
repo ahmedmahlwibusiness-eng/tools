@@ -4084,7 +4084,7 @@ async function exportExcelReport(){
     c.border = o.tot ? bTot : bThin;
     c.alignment = {vertical:'middle', horizontal: o.center ? 'center' : 'right', wrapText: !!o.wrap, readingOrder:'rtl'};
     if(o.fill) c.fill = fill(o.fill);
-    c.font = {name:'Arial', size: o.size || 10, bold: !!o.bold, color:{argb: o.color || 'FF1F2937'}};
+    c.font = {name:'Arial', size: o.size || 10, bold: o.bold !== false, color:{argb: o.color || 'FF172033'}};
     if(o.fmt) c.numFmt = o.fmt;
   };
 
@@ -4103,18 +4103,24 @@ async function exportExcelReport(){
   // The summary must expose every semantic field approved for each side independently.
   const excelSemanticCols0 = getSemanticDisplayColumns(0);
   const excelSemanticCols1 = getSemanticDisplayColumns(1);
+  const showSource0 = getSideFileCount(0) > 1;
+  const showSource1 = getSideFileCount(1) > 1;
   const excelColLetter = n => { let s=''; while(n){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
   // Visible summary columns contain only approved fields for each party.
   // Legacy source/name/debit/credit values are retained in hidden helper columns for formulas/audit.
   const excelCols = {
-    cat:1,currency:2,sem0Start:3,sem1Start:3+excelSemanticCols0.length,
-    total0:3+excelSemanticCols0.length+excelSemanticCols1.length,
-    total1:4+excelSemanticCols0.length+excelSemanticCols1.length,
-    diffNet:5+excelSemanticCols0.length+excelSemanticCols1.length,
-    status:6+excelSemanticCols0.length+excelSemanticCols1.length,
-    rule:7+excelSemanticCols0.length+excelSemanticCols1.length,
-    note:8+excelSemanticCols0.length+excelSemanticCols1.length
+    cat:1,currency:2,
+    source0:showSource0?3:null,
+    sem0Start:3+(showSource0?1:0),
+    source1:3+(showSource0?1:0)+excelSemanticCols0.length,
+    sem1Start:3+(showSource0?1:0)+excelSemanticCols0.length+(showSource1?1:0),
   };
+  excelCols.total0=excelCols.sem1Start+excelSemanticCols1.length;
+  excelCols.total1=excelCols.total0+1;
+  excelCols.diffNet=excelCols.total1+1;
+  excelCols.status=excelCols.diffNet+1;
+  excelCols.rule=excelCols.status+1;
+  excelCols.note=excelCols.rule+1;
   const excelSummaryLastCol=excelCols.note;
   const excelHelperStart=excelSummaryLastCol+1;
   Object.assign(excelCols,{
@@ -4139,7 +4145,9 @@ async function exportExcelReport(){
   wsMast.getRow(1).height=38;
 
   const headers=['الفئة','العملة / النطاق',
+    ...(showSource0?['المصدر']:[]),
     ...(excelSemanticCols0.length?excelSemanticCols0.map(col=>col.label):['لا توجد حقول معتمدة']),
+    ...(showSource1?['المصدر']:[]),
     ...(excelSemanticCols1.length?excelSemanticCols1.map(col=>col.label):['لا توجد حقول معتمدة']),
     'صافي الطرف الأول','صافي الطرف الثاني','صافي الفارق','التصنيف','القاعدة','ملاحظة'];
   const rH2=wsMast.addRow(headers);rH2.height=32;
@@ -4176,7 +4184,9 @@ async function exportExcelReport(){
     const net1=hasInvalidSide?'غير مكتمل':Math.round(((dr2||0)-(cr2||0))*100)/100;
     const rowValues=[
       rec.cat,rec.part,
+      ...(showSource0?[s0.src]:[]),
       ...(excelSemanticCols0.length?semanticValues0:['']),
+      ...(showSource1?[s1.src]:[]),
       ...(excelSemanticCols1.length?semanticValues1:['']),
       net0,net1,hasInvalidSide?'غير مكتمل':{formula:`ROUND(${excelColLetter(excelCols.total0)}${rNum}-${excelColLetter(excelCols.total1)}${rNum},2)`,result:diffNet},
       STATUS_META[rec.st].label,rec.rule,[rec.customNote,rec.why,hasInvalidSide?'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.':''].filter(Boolean).join(' — '),
@@ -4202,7 +4212,9 @@ async function exportExcelReport(){
   wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
   wsMast.columns=[
     22,14,
+    ...(showSource0?[30]:[]),
     ...(excelSemanticCols0.length?excelSemanticCols0.map(()=>22):[22]),
+    ...(showSource1?[30]:[]),
     ...(excelSemanticCols1.length?excelSemanticCols1.map(()=>22):[22]),
     17,17,17,22,24,44,
     24,36,15,15,24,36,15,15
