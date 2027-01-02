@@ -17,6 +17,7 @@ test('reconciliation page remains behind the existing rec tool gate and loads th
   assert.ok(!page.includes('data-tool="universal-reconciler"'), 'do not create an unregistered permission id');
   assert.doesNotMatch(page, /rc-page-intro/);
   assert.match(page, /reconcile-page/);
+  assert.match(page, /100vw - 64px/);
 });
 
 test('reconciliation hub embeds the reconciler without ResizeObserver feedback loops', () => {
@@ -24,6 +25,7 @@ test('reconciliation hub embeds the reconciler without ResizeObserver feedback l
   assert.match(hub, /محرك المطابقة الشامل/);
   assert.match(hub, /universal-reconciler-v15\.3\.html\?v=\d+/);
   assert.match(hub, /tg-universal-reconciler-height/);
+  assert.match(hub, /universal-reconciler-v15\.3\.html\?v=14/);
   assert.match(hub, /routeName === 'reconcile'/);
   assert.match(hub, /canonicalPath \+ g\.location\.search \+ g\.location\.hash/);
   assert.match(hub, /event\.source !== universalFrame\.contentWindow/);
@@ -43,6 +45,44 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /tg-universal-reconciler-height/);
   assert.match(source, /protectWorkbookFormulas/);
   assert.match(source, /rowSourceDisplay/);
+  assert.match(source, /data-expand-column-mapper/);
+  assert.match(source, /function setColumnMapperExpanded\(side, expanded\)/);
+  assert.match(source, /rc-column-mapper-expanded/);
+  assert.match(source, /e\.key==='Escape'/);
+  assert.match(source, /إنهاء ملء الشاشة/);
+  assert.match(source, /\.drop-file-input\{display:block!important;position:absolute;inset:0/);
+  assert.match(source, /e\.target\.value = ''; \/\/ allow selecting the same file again/);
+  assert.match(source, /\+'<div class="source-semantic-pickers">/);
+
+  assert.match(source, /INLINE_SEMANTIC_FIELDS/);
+  assert.match(source, /renderInlineColumnPreview/);
+  assert.match(source, /data-inline-semantic/);
+  assert.match(source, /applyInlineColumnRole/);
+  assert.match(source, /\['balance','الرصيد \/ المبلغ'\]/);
+  assert.match(source, /\['reference','المرجع'\]/);
+  assert.match(source, /const valid=\(side,key\)/);
+  assert.match(source, /الرصيد \/ المبلغ/);
+  assert.match(source, /reference:pick/);
+  assert.match(source, /inlineColumnMappingTouched/);
+  assert.match(source, /الربط الناتج تلقائياً من اختيارات معاينة الملفات/);
+  assert.doesNotMatch(source, /ربط الأعمدة بين الطرفين \(/);
+  assert.match(source, /sourceSemanticProfiles/);
+  assert.match(source, /data-source-file/);
+  assert.match(source, /data-source-sheet/);
+  assert.match(source, /data-inline-semantic/);
+  assert.match(source, /function mergeSideParts\(inputParts\)/);
+  assert.match(source, /sourceSemanticProfiles\[part\.sourceKey\]/);
+  assert.match(source, /encodeURIComponent\(source\.sourceKey\)/);
+  assert.match(source, /decodeURIComponent\(encodedSourceKey\)/);
+  assert.match(source, /const displayFields=useSelected\?semanticExtras:F\[sideIdx\]\.names\.map/);
+  assert.match(source, /...displayFields\.map\(x=>x\.label\)/);
+  assert.match(source, /displayFields\.map\(x=>showVal\(d\.r\[x\.index\]/);
+  assert.match(source, /function getSemanticDisplayColumns\(side\)/);
+  assert.match(source, /const visibleSemanticCols = s => getSemanticDisplayColumns\(s\)/);
+  assert.match(source, /INLINE_SEMANTIC_FIELDS\.filter/);
+  assert.match(source, /applySemanticColumnMapping/);
+  assert.match(source, /semanticNetIndex/);
+  assert.match(source, /رقم الحساب التحليلي/);
   assert.match(source, /appendFormalFooter/);
   assert.doesNotMatch(source, /max-height:\s*66vh/, 'avoid vh height feedback inside auto-sized iframe');
   assert.doesNotMatch(source, /heightObserver\.observe\(document\.body\)/, 'observe main instead of body/documentElement');

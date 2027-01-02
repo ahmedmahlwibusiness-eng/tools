@@ -402,7 +402,7 @@ function cleanSystemSettingsInput(raw) {
   const cleanColor = (value, defaultValue) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : defaultValue;
   const modules = {};
   for (const id of TOOL_IDS) {
-    modules[id] = id === "overtime" ? false : (typeof sourceModules[id] === "boolean" ? sourceModules[id] : fallback.modules[id]);
+    modules[id] = typeof sourceModules[id] === "boolean" ? sourceModules[id] : fallback.modules[id];
   }
   const theme = ["auto", "light", "dark", "sepia"].includes(appearance.defaultTheme) ? appearance.defaultTheme : "auto";
   const sizeValue = Number(appearance.defaultSize);
@@ -999,9 +999,12 @@ async function readAccess(env) {
 }
 async function isToolAllowed(email, id, access, env, identity, internalAccess, settingsOverride) {
   const settings = settingsOverride || await readSystemSettings(env);
+  // System administrators must retain access to disabled modules so they can open,
+  // configure, and re-enable them. The module switch continues to gate all other users.
+  if (isAdmin(email, env, identity) || (identity && identity.internal === true &&
+      (identity.role === "owner" || identity.role === "admin"))) return true;
   if (settings.modules[id] === false || (id === "employee_academy" && settings.academy.enabled === false)) return false;
   if (identity && identity.internal === true) {
-    if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
     if (id === "ai_workspace") {
       if (Object.prototype.hasOwnProperty.call(ownInternal, id)) return ownInternal[id] === true;
@@ -1009,7 +1012,6 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
     }
     return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks")) || (id === "employee_goals" && hasAssistantScope(identity, "manage_employee_goals"));
   }
-  if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
   if (id === "ai_workspace" && own[id] === undefined) {
     const legacyAiAllowed = AI_TOOL_IDS.some(legacyId => legacyId !== id &&
@@ -3814,7 +3816,7 @@ export default {
             body = await request.json().catch(() => ({}));
           }
           const email = String(identity.email || "").trim().toLowerCase();
-          const isOwner = Boolean(identity.owner || (email && isAdminEmail(email, access, env)));
+          const isOwner = Boolean(identity.owner || isAdmin(email, env, identity));
           const actor = {
             key: String(identity.internal ? (identity.username || identity.uid || email) : (email || identity.uid || "")).toLowerCase(),
             email,

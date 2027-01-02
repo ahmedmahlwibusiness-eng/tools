@@ -3039,3 +3039,55 @@ main.wrap legend{
   .btn{min-height:2.65rem}
   .save-bar .btn{flex:1 1 auto}
 }
+
+
+/* ===== مساحة أوسع لتحديد أعمدة المطابقة ===== */
+.rc-map-toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  flex-wrap:wrap;margin:.35rem 0;padding:.85rem 1rem;
+  border:1px solid color-mix(in srgb,var(--c1) 24%,var(--line));
+  border-radius:14px;background:color-mix(in srgb,var(--c1) 5%,var(--card))
+}
+.rc-map-toolbar>div{display:grid;gap:.2rem;min-width:0}
+.rc-map-toolbar small{color:var(--muted);font-size:.8rem;line-height:1.6}
+.rc-files-workspace{align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rc-files-workspace>.rc-sec{min-width:0}
+.rc-map-status{
+  display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;
+  padding:.65rem .8rem;border:1px solid var(--line);border-radius:11px;
+  background:var(--bg);font-size:.84rem;font-weight:800;line-height:1.7
+}
+.rc-map-status.has-selection{color:#166534;background:color-mix(in srgb,#16a34a 9%,var(--card));border-color:#86efac}
+.rc-map-status.is-empty{color:var(--muted)}
+.rc-map-status.has-warning{color:#92400e;background:color-mix(in srgb,#f59e0b 11%,var(--card));border-color:#fbbf24}
+.rc-map-warning{font-weight:700}
+.rc-map-hint{font-weight:500}
+.rc-files-workspace:fullscreen,
+.rc-files-workspace.rc-files-expanded{
+  position:fixed;z-index:100000;inset:0;width:100vw;height:100vh;height:100dvh;
+  max-width:none;margin:0;padding:1.2rem;box-sizing:border-box;
+  overflow:auto;overscroll-behavior:contain;background:var(--bg);
+  grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  gap:1rem
+}
+.rc-files-workspace:fullscreen>.rc-sec,
+.rc-files-workspace.rc-files-expanded>.rc-sec{
+  min-height:0;overflow:auto;max-height:calc(100dvh - 2.4rem)
+}
+.rc-files-workspace:fullscreen .rc-map,
+.rc-files-workspace.rc-files-expanded .rc-map{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.8rem
+}
+.rc-files-workspace:fullscreen .rc-map label,
+.rc-files-workspace.rc-files-expanded .rc-map label{font-size:.9rem}
+.rc-files-workspace:fullscreen .rc-map select,
+.rc-files-workspace.rc-files-expanded .rc-map select{min-height:2.8rem;font-size:.92rem}
+@media(max-width:760px){
+  .rc-files-workspace{grid-template-columns:1fr}
+  .rc-map-toolbar{align-items:stretch}
+  .rc-map-toolbar>.btn{width:100%}
+  .rc-files-workspace:fullscreen,
+  .rc-files-workspace.rc-files-expanded{grid-template-columns:1fr;padding:.65rem}
+  .rc-files-workspace:fullscreen>.rc-sec,
+  .rc-files-workspace.rc-files-expanded>.rc-sec{max-height:none;overflow:visible}
+}

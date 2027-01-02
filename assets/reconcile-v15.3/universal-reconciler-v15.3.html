@@ -29,10 +29,13 @@
   --side0-border:rgba(2,132,199,.32);
   --s0-bg:#f0f8ff;
 
-  --side1:#9333ea;
-  --side1-soft:#f3e8ff;
-  --side1-border:rgba(147,51,234,.30);
-  --s1-bg:#faf5ff;
+  --side1:#059669;
+  --side1-soft:#d1fae5;
+  --side1-border:rgba(5,150,105,.30);
+  --s1-bg:#f2fdf7;
+  --res-hd-bg:#1e293b;
+  --res-hd-fg:#f8fafc;
+  --res-hd-sub:#334155;
 
   --ok-bg:#dcfce7;--ok-fg:#166534;
   --alias-bg:#dbeafe;--alias-fg:#1e40af;
@@ -78,10 +81,13 @@
     --side0-border:rgba(56,189,248,.34);
     --s0-bg:#102338;
 
-    --side1:#c084fc;
-    --side1-soft:#25183b;
-    --side1-border:rgba(192,132,252,.34);
-    --s1-bg:#211735;
+    --side1:#34d399;
+    --side1-soft:#0d2d24;
+    --side1-border:rgba(52,211,153,.34);
+    --s1-bg:#0c261f;
+    --res-hd-bg:#0f172a;
+    --res-hd-fg:#f1f5f9;
+    --res-hd-sub:#1e293b;
 
     --ok-bg:#123524;--ok-fg:#86efac;
     --alias-bg:#172c50;--alias-fg:#93c5fd;
@@ -125,10 +131,13 @@
   --side0-border:rgba(56,189,248,.34);
   --s0-bg:#102338;
 
-  --side1:#c084fc;
-  --side1-soft:#25183b;
-  --side1-border:rgba(192,132,252,.34);
-  --s1-bg:#211735;
+  --side1:#34d399;
+  --side1-soft:#0d2d24;
+  --side1-border:rgba(52,211,153,.34);
+  --s1-bg:#0c261f;
+  --res-hd-bg:#0f172a;
+  --res-hd-fg:#f1f5f9;
+  --res-hd-sub:#1e293b;
 
   --ok-bg:#123524;--ok-fg:#86efac;
   --alias-bg:#172c50;--alias-fg:#93c5fd;
@@ -160,12 +169,12 @@ body{
   background:var(--bg);
   background-image:
     radial-gradient(ellipse 80% 45% at 85% -10%, rgba(2,132,199,.10), transparent 60%),
-    radial-gradient(ellipse 70% 45% at 10% -5%, rgba(147,51,234,.08), transparent 60%);
+    radial-gradient(ellipse 70% 45% at 10% -5%, rgba(5,150,105,.08), transparent 60%);
   color:var(--ink);
   font:400 14.5px/1.7 'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
-main{max-width:1380px;width:100%;margin:0 auto}
+main{max-width:none;width:100%;margin:0 auto}
 
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar{width:9px;height:9px}
@@ -174,7 +183,9 @@ main{max-width:1380px;width:100%;margin:0 auto}
 ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
 
 /* Screen-reader only helper for clean file input */
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Keep the native file picker clickable across embedded browsers: the transparent input covers the drop zone. */
+.drop{position:relative;cursor:pointer}
+.drop-file-input{display:block!important;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:4;border:0;border-radius:inherit}.drop-cta{pointer-events:none}
 
 /* ===== HERO BANNER ===== */
 header.banner{
@@ -196,7 +207,7 @@ header.banner::before{
   position:absolute;
   inset:0;
   background:
-    radial-gradient(circle at 12% 18%, rgba(192,132,252,.18), transparent 42%),
+    radial-gradient(circle at 12% 18%, rgba(16,185,129,.18), transparent 44%),
     radial-gradient(circle at 88% 15%, rgba(56,189,248,.20), transparent 45%);
   pointer-events:none;
 }
@@ -205,7 +216,7 @@ header.banner::after{
   position:absolute;
   left:0;right:0;bottom:0;
   height:4px;
-  background:linear-gradient(to left, var(--side0) 0%, #38bdf8 48%, #a855f7 52%, var(--side1) 100%);
+  background:linear-gradient(to left, var(--side0) 0%, #38bdf8 46%, #10b981 54%, var(--side1) 100%);
 }
 .banner-top{
   position:relative;
@@ -226,7 +237,7 @@ header.banner::after{
   width:46px;
   height:46px;
   border-radius:12px;
-  background:linear-gradient(135deg, rgba(56,189,248,.22), rgba(168,85,247,.22));
+  background:linear-gradient(135deg, rgba(56,189,248,.22), rgba(16,185,129,.22));
   border:1px solid rgba(255,255,255,.18);
   display:grid;
   place-items:center;
@@ -420,7 +431,7 @@ h3{font-size:.98rem;font-weight:700;margin:14px 0 8px;color:var(--ink)}
   grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
   gap:16px;
 }
-label.drop{
+.drop{
   position:relative;
   display:flex;
   flex-direction:column;
@@ -436,20 +447,20 @@ label.drop{
   cursor:pointer;
   transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
 }
-label.drop.side1{
+.drop.side1{
   background:var(--s1-bg);
   border-color:var(--side1-border);
   border-top-color:var(--side1);
 }
-label.drop:hover{
+.drop:hover{
   transform:translateY(-2px);
   border-style:solid;
   box-shadow:0 10px 26px rgba(2,132,199,.12);
 }
-label.drop.side1:hover{
+.drop.side1:hover{
   box-shadow:0 10px 26px rgba(147,51,234,.14);
 }
-label.drop.drag{
+.drop.drag{
   border-style:solid;
   border-color:var(--primary);
   box-shadow:0 0 0 4px rgba(59,130,246,.18);
@@ -465,7 +476,7 @@ label.drop.drag{
   color:var(--side0);
   margin-bottom:4px;
 }
-label.drop.side1 .drop-icon{
+.drop.side1 .drop-icon{
   background:var(--side1-soft);
   color:var(--side1);
 }
@@ -479,18 +490,18 @@ label.drop.side1 .drop-icon{
   background:var(--side0-soft);
   color:var(--side0);
 }
-label.drop.side1 .side-tag{
+.drop.side1 .side-tag{
   background:var(--side1-soft);
   color:var(--side1);
 }
-label.drop strong{
+.drop strong{
   display:block;
   font-size:1.02rem;
   font-weight:700;
   color:var(--ink);
   word-break:break-word;
 }
-label.drop small{
+.drop small{
   color:var(--muted);
   display:block;
   font-size:.82rem;
@@ -511,15 +522,15 @@ label.drop small{
   box-shadow:var(--shadow-sm);
   transition:background .15s, color .15s;
 }
-label.drop.side1 .drop-cta{
+.drop.side1 .drop-cta{
   color:var(--side1);
   border-color:var(--side1-border);
 }
-label.drop:hover .drop-cta{
+.drop:hover .drop-cta{
   background:var(--side0);
   color:#ffffff;
 }
-label.drop.side1:hover .drop-cta{
+.drop.side1:hover .drop-cta{
   background:var(--side1);
   color:#ffffff;
 }
@@ -660,75 +671,215 @@ button[aria-pressed=true]{
 /* ===== KPIs & CHARTS ===== */
 .kpis{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
-  gap:12px;
-  margin:14px 0 18px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));
+  gap:14px;
+  margin:14px 0 20px;
 }
 .kpi{
   border:1px solid var(--line);
-  border-inline-start:4px solid var(--primary);
+  border-top:3px solid var(--primary);
   border-radius:var(--radius-md);
-  padding:12px 14px;
-  background:var(--card-elev);
+  padding:14px 16px;
+  background:var(--card);
   box-shadow:var(--shadow-sm);
-  transition:transform .15s, box-shadow .15s;
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
 }
-.kpi:hover{transform:translateY(-1px);box-shadow:var(--shadow-md)}
-.kpi span{display:block;font-size:.81rem;color:var(--muted);font-weight:500}
-.kpi b{display:block;font-size:1.55rem;margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.25;color:var(--ink)}
-.kpi.k-ok{border-inline-start-color:var(--success)}
-.kpi.k-diff{border-inline-start-color:var(--danger)}
-.kpi.k-zero{border-inline-start-color:var(--muted)}
-.kpi.k-teal{border-inline-start-color:var(--teal)}
+.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.kpi span{display:block;font-size:.80rem;color:var(--muted);font-weight:600;letter-spacing:.005em}
+.kpi b{display:block;font-size:1.62rem;margin-top:6px;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.kpi.k-ok{border-top-color:#059669}
+.kpi.k-ok b{color:#059669}
+.kpi.k-diff{border-top-color:#dc2626}
+.kpi.k-diff b{color:#b91c1c}
+.kpi.k-zero{border-top-color:#64748b}
+.kpi.k-teal{border-top-color:#0284c7}
+.kpi.k-teal b{color:#0284c7}
+
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .kpi.k-ok b{color:#34d399}
+  :root:not([data-theme="light"]) .kpi.k-diff b{color:#f87171}
+  :root:not([data-theme="light"]) .kpi.k-teal b{color:#38bdf8}
+}
+:root[data-theme="dark"] .kpi.k-ok b{color:#34d399}
+:root[data-theme="dark"] .kpi.k-diff b{color:#f87171}
+:root[data-theme="dark"] .kpi.k-teal b{color:#38bdf8}
 
 .donut-wrap{
   display:flex;
   align-items:center;
-  gap:14px;
-  padding:12px 14px;
+  gap:16px;
+  padding:14px 18px;
   border:1px solid var(--line);
+  border-top:3px solid #059669;
   border-radius:var(--radius-md);
-  background:var(--card-elev);
+  background:var(--card);
+  box-shadow:var(--shadow-sm);
   grid-column:span 2;
 }
 @media(max-width:720px){.donut-wrap{grid-column:span 1}}
 .donut{
-  width:78px;height:78px;border-radius:50%;
-  background:conic-gradient(var(--success) calc(var(--p)*1%),var(--line) 0);
+  width:84px;height:84px;border-radius:50%;
+  background:conic-gradient(#059669 calc(var(--p)*1%), var(--bg-subtle) 0);
   display:grid;place-items:center;flex-shrink:0;
+  box-shadow:inset 0 0 0 1px var(--line);
 }
 .donut b{
   background:var(--card);border-radius:50%;
-  width:56px;height:56px;display:grid;place-items:center;font-size:.95rem;
+  width:62px;height:62px;display:grid;place-items:center;
+  font-size:1.0rem;font-weight:700;color:var(--ink);
+  box-shadow:var(--shadow-sm);
+  font-variant-numeric:tabular-nums;
 }
 
 .bars{
   margin:10px 0;
-  padding:14px;
-  background:var(--card-elev);
+  padding:16px 18px;
+  background:var(--card);
   border:1px solid var(--line);
   border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm);
 }
 .bar-row{
   display:grid;
-  grid-template-columns:165px 1fr 102px;
-  gap:10px;
+  grid-template-columns:165px 1fr 112px;
+  gap:12px;
   align-items:center;
-  margin:8px 0;
-  font-size:.84rem;
+  margin:10px 0;
+  font-size:.83rem;
 }
-.bar-track{height:10px;background:var(--bg);border-radius:999px;overflow:hidden;display:flex}
-.bar-fill{height:100%;border-radius:999px}
+.bar-track{height:11px;background:var(--bg-subtle);border-radius:999px;overflow:hidden;display:flex;border:1px solid var(--line)}
+.bar-fill{height:100%;border-radius:999px;transition:width .35s ease}
 
-.statements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin:10px 0}
+.statements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin:10px 0}
 .stmt-card{
   border:1px solid var(--line);
-  border-top:3px solid var(--primary);
+  border-top:3px solid var(--side0);
   border-radius:var(--radius-md);
-  padding:12px 14px;
-  background:var(--card-elev);
+  padding:14px 16px;
+  background:var(--card);
+  box-shadow:var(--shadow-sm);
 }
-.stmt-card table td:last-child{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
+.stmt-card:nth-child(2n){border-top-color:var(--side1)}
+.stmt-card:nth-child(3n){border-top-color:#f59e0b}
+.stmt-card table td{padding:6px 4px;border-bottom:1px dashed var(--line)}
+.stmt-card table tr:last-child td{border-bottom:none}
+.stmt-card table td:last-child{font-variant-numeric:tabular-nums;text-align:left;direction:ltr;font-weight:600}
+
+/* Filter chips & search/export toolbar */
+.rc-filter-panel{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  margin:14px 0 12px;
+  padding:14px 16px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm);
+}
+.rc-status-chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rc-status-chips button{
+  border-radius:999px;
+  padding:6px 13px;
+  font-size:.80rem;
+  font-weight:600;
+  border:1px solid var(--line-strong);
+  background:var(--card-elev);
+  color:var(--ink-soft);
+  transition:all .14s ease;
+}
+.rc-status-chips button:hover{border-color:var(--side0);color:var(--side0);background:var(--side0-soft)}
+.rc-status-chips button[aria-pressed="true"]{
+  background:var(--res-hd-bg);
+  color:#ffffff;
+  border-color:var(--res-hd-bg);
+  box-shadow:var(--shadow-sm);
+}
+.rc-controls-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  align-items:center;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+}
+.rc-controls-bar label{display:inline-flex;align-items:center;gap:6px;font-size:.83rem;font-weight:600;color:var(--ink-soft)}
+.rc-controls-bar select,.rc-controls-bar input[type="search"],.rc-controls-bar input[type="text"]{
+  border-radius:8px;
+  border:1px solid var(--line-strong);
+  background:var(--card-elev);
+  padding:7px 10px;
+  font-size:.84rem;
+}
+.rc-controls-bar #btnExportExcel{
+  background:linear-gradient(135deg,#059669,#047857);
+  border-color:#047857;
+  color:#fff;
+  font-weight:700;
+  border-radius:9px;
+  padding:8px 15px;
+  box-shadow:0 2px 8px rgba(5,150,105,.24);
+}
+.rc-controls-bar #btnExportExcel:hover{filter:brightness(1.06)}
+
+
+/* Manual semantic mapping is isolated from the reconciliation engine */
+.source-semantic-card{margin:10px 0;padding:12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--card)}
+.source-semantic-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.column-mapper-expand{white-space:nowrap;font-weight:700;border-color:var(--primary);color:var(--primary)}
+body.rc-column-mapper-modal-open{overflow:hidden!important}
+.inline-column-mapper.rc-column-mapper-expanded{position:fixed!important;inset:10px!important;z-index:100001!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0!important;padding:16px!important;display:flex!important;flex-direction:column!important;gap:10px!important;overflow:hidden!important;background:var(--card)!important;border:2px solid var(--primary)!important;border-radius:14px!important;box-shadow:0 24px 80px rgba(0,0,0,.38)!important}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-head{position:relative;flex:0 0 auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.inline-column-mapper.rc-column-mapper-expanded .source-map-status,.inline-column-mapper.rc-column-mapper-expanded .source-semantic-pickers,.inline-column-mapper.rc-column-mapper-expanded>.meta{flex:0 0 auto}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview{flex:1 1 auto;min-height:0;max-height:none!important;height:auto;overflow:auto;margin-top:0}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview table{width:max-content;min-width:100%;font-size:.9rem}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview th,.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview td{padding:9px 12px}
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head{min-width:240px}
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head select{max-width:none;min-height:42px}
+
+.source-semantic-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.source-semantic-field select{width:100%;min-width:0}
+.inline-source-name{display:block;margin-top:2px;color:var(--muted);font-size:.72rem;font-weight:400}
+.inline-source-name{display:block;margin-top:2px;color:var(--muted);font-size:.72rem;font-weight:400}
+.source-semantic-pickers{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.source-semantic-pickers label{display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600}.source-semantic-pickers select{min-width:190px;max-width:100%}
+.files-workspace-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--card-elev)}
+.files-workspace-toolbar>div{display:grid;gap:2px}.files-workspace-toolbar small{color:var(--muted);font-size:.8rem}
+.files-workspace-toolbar button{font-weight:700;border-color:var(--primary);color:var(--primary)}
+.files-workspace{min-width:0}.files-workspace:fullscreen,.files-workspace.rc-files-expanded{position:fixed;inset:0;z-index:100000;width:100vw;height:100vh;height:100dvh;overflow:auto;margin:0;padding:16px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+.files-workspace:fullscreen .files,.files-workspace.rc-files-expanded .files{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+.files-workspace:fullscreen #i0,.files-workspace:fullscreen #i1,.files-workspace.rc-files-expanded #i0,.files-workspace.rc-files-expanded #i1{min-width:0}
+.files-workspace:fullscreen .source-semantic-preview,.files-workspace.rc-files-expanded .source-semantic-preview{max-height:42vh}
+.files-workspace:fullscreen .semantic-preview-wrap,.files-workspace.rc-files-expanded .semantic-preview-wrap{max-height:44vh}
+.source-map-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg-subtle);font-size:.82rem;font-weight:700;color:var(--ink-soft)}
+.source-map-status.has-warning{border-color:var(--warn-border);background:var(--diff-bg);color:var(--diff-fg)}
+.source-map-status .map-warning{font-weight:800}
+@media(max-width:760px){.files-workspace:fullscreen,.files-workspace.rc-files-expanded{padding:9px}.files-workspace:fullscreen .files,.files-workspace.rc-files-expanded .files{grid-template-columns:1fr}.files-workspace:fullscreen .semantic-preview-wrap,.files-workspace.rc-files-expanded .semantic-preview-wrap{max-height:360px}}
+.inline-map-head{display:grid;gap:8px;min-width:220px;white-space:normal}.inline-map-head select{width:100%;min-width:200px;max-width:320px;font-size:.88rem;min-height:38px}
+.inline-column-mapper{width:100%;margin:14px 0;padding:16px}
+.inline-column-mapper .source-semantic-preview{max-height:520px;width:100%}
+.inline-column-mapper .semantic-preview{width:max-content;min-width:100%}
+#i0,#i1{width:100%;min-width:0}
+#map,#out{width:100%;max-width:none}
+#out .scroll{width:100%;overflow:auto}
+#out table{min-width:100%}
+@media(min-width:1100px){body{padding:12px clamp(10px,1.3vw,24px)}main{padding-inline:0}}
+
+.source-semantic-preview{overflow:auto;max-height:220px;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.source-semantic-preview table{border-collapse:collapse;width:100%;font-size:.78rem;white-space:nowrap}
+.source-semantic-preview th,.source-semantic-preview td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
+.source-semantic-preview th{position:sticky;top:0;background:var(--card-elev)}
+
+/* Live source-sheet preview used while assigning semantic columns */
+.semantic-preview-wrap{overflow:auto;max-height:360px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);margin-top:10px}
+.semantic-preview{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.78rem}
+.semantic-preview th,.semantic-preview td{min-width:118px;max-width:240px;padding:7px 9px;border-inline-end:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.semantic-preview th{position:sticky;top:0;z-index:2;background:var(--card-elev)}
+.semantic-preview .preview-meta{position:sticky;right:0;z-index:3;min-width:110px;background:var(--bg-subtle)}
+.semantic-preview td.preview-meta{z-index:1}
+.semantic-preview .preview-selected{background:#dcfce7!important;color:#14532d!important;box-shadow:inset 0 0 0 2px #16a34a;font-weight:700} .semantic-preview .semantic-derived-head{background:#e0f2fe!important;color:#075985!important;border-inline-start:2px solid #0284c7}.semantic-preview .semantic-derived-cell{background:#f0f9ff;color:#0c4a6e;font-weight:600}
+.semantic-preview th.preview-selected{background:#bbf7d0!important;color:#14532d!important}
+.semantic-preview-note{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:.78rem}
+.semantic-preview-note .dot{width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block}
 
 /* ===== TABLES ===== */
 .scroll{
@@ -740,30 +891,62 @@ button[aria-pressed=true]{
 }
 table{border-collapse:collapse;width:100%;font-size:.84rem}
 th,td{border-bottom:1px solid var(--line);padding:9px 11px;text-align:right;vertical-align:top}
+/* Reconciliation result grid: preserve readable column widths and scroll horizontally instead of crushing cells. */
+.reconciliation-results-scroll{overflow-x:auto;overflow-y:auto;overscroll-behavior-inline:contain;scrollbar-gutter:stable;box-shadow:var(--shadow-sm)}
+table.reconciliation-results{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;table-layout:fixed;font-size:.82rem}
+.reconciliation-results th,.reconciliation-results td{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45;padding:9px 10px;border-inline-end:1px solid var(--line)}
+.reconciliation-results th:last-child,.reconciliation-results td:last-child{border-inline-end:none}
+.reconciliation-results th{overflow-wrap:normal;vertical-align:middle}
+.reconciliation-results td.s0,.reconciliation-results td.s1{overflow-wrap:anywhere}
+.reconciliation-results td.num{white-space:nowrap;overflow-wrap:normal;font-weight:500}
+.reconciliation-results td:first-child{min-width:68px}
+.reconciliation-results td.empty-cell{text-align:center}
+.empty-dash{color:var(--muted);opacity:.45;font-weight:400;user-select:none}
+.reconciliation-results td.diff-zero{color:var(--success);font-weight:700}
+.reconciliation-results td.diff-nonzero{color:var(--danger);font-weight:700;background:rgba(220,38,38,.04)}
+.reconciliation-results td.note-edit{min-width:180px}
+.reconciliation-results thead{position:sticky;top:0;z-index:4;background:var(--card)}
 thead{position:sticky;top:0;z-index:2;background:var(--card)}
-th{background:var(--card-elev);color:var(--ink);text-align:center;font-weight:700;white-space:nowrap}
+th{background:var(--card-elev);color:var(--ink);text-align:center;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-strong)}
 th.sortable{cursor:pointer}
-th.sortable:hover{color:var(--primary)}
+th.sortable:hover{filter:brightness(1.12)}
 th.sub0{background:var(--side0-soft);color:var(--side0);box-shadow:inset 0 -2px var(--side0)}
 th.sub1{background:var(--side1-soft);color:var(--side1);box-shadow:inset 0 -2px var(--side1)}
-th.subr{background:var(--card-elev);color:var(--ink);box-shadow:inset 0 -2px var(--line-strong)}
+th.subr{background:var(--res-hd-bg);color:var(--res-hd-fg);box-shadow:inset 0 -2px var(--res-hd-sub);border-inline-end-color:rgba(255,255,255,.12)}
+th.subr.subr-top{background:var(--res-hd-bg);letter-spacing:.01em}
 td.s0{background:var(--s0-bg)}
 td.s1{background:var(--s1-bg)}
 td.num{font-variant-numeric:tabular-nums;text-align:left;direction:ltr;white-space:nowrap}
 td.ctr{text-align:center}
-tbody tr:hover td{background-color:rgba(148,163,184,.10)}
-tbody tr:hover td.s0{background-color:var(--side0-soft)}
-tbody tr:hover td.s1{background-color:var(--side1-soft)}
+tbody tr:nth-child(even) td:not(.s0):not(.s1):not(.diff-nonzero){background:rgba(148,163,184,.035)}
+tbody tr:hover td{background-color:rgba(148,163,184,.12)!important}
+tbody tr:hover td.s0{background-color:var(--side0-soft)!important}
+tbody tr:hover td.s1{background-color:var(--side1-soft)!important}
 .edge{border-inline-start:2px solid var(--line-strong)!important}
+th.subr.edge{border-inline-start:2px solid rgba(255,255,255,.22)!important}
 
-.st-exact{background:var(--ok-bg)!important;color:var(--ok-fg);font-weight:600}
-.st-alias{background:var(--alias-bg)!important;color:var(--alias-fg);font-weight:600}
-.st-grouped{background:var(--grp-bg)!important;color:var(--grp-fg);font-weight:600}
-.st-reclass{background:var(--reclass-bg)!important;color:var(--reclass-fg);font-weight:600}
-.st-diff{background:var(--diff-bg)!important;color:var(--diff-fg);font-weight:600}
-.st-onlyA{background:var(--onlya-bg)!important;color:var(--onlya-fg);font-weight:600}
-.st-onlyB{background:var(--onlyb-bg)!important;color:var(--onlyb-fg);font-weight:600}
-.st-zero{background:var(--zero-bg)!important;color:var(--zero-fg);font-weight:600}
+.status-pill{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:.76rem;
+  font-weight:700;
+  line-height:1.3;
+  white-space:nowrap;
+  max-width:100%;
+  border:1px solid transparent;
+}
+.st-exact{background:var(--ok-bg)!important;color:var(--ok-fg);font-weight:700;border-color:rgba(22,101,52,.18)}
+.st-alias{background:var(--alias-bg)!important;color:var(--alias-fg);font-weight:700;border-color:rgba(30,64,175,.18)}
+.st-grouped{background:var(--grp-bg)!important;color:var(--grp-fg);font-weight:700;border-color:rgba(55,48,163,.18)}
+.st-reclass{background:var(--reclass-bg)!important;color:var(--reclass-fg);font-weight:700;border-color:rgba(17,94,89,.18)}
+.st-diff{background:var(--diff-bg)!important;color:var(--diff-fg);font-weight:700;border-color:rgba(146,64,14,.22)}
+.st-onlyA{background:var(--onlya-bg)!important;color:var(--onlya-fg);font-weight:700;border-color:rgba(154,52,18,.20)}
+.st-onlyB{background:var(--onlyb-bg)!important;color:var(--onlyb-fg);font-weight:700;border-color:rgba(153,27,27,.20)}
+.st-zero{background:var(--zero-bg)!important;color:var(--zero-fg);font-weight:700;border-color:rgba(71,85,105,.20)}
 
 /* ===== ACCORDIONS & MISC ===== */
 details{
@@ -831,8 +1014,443 @@ footer.rights small{display:block;margin-top:4px;opacity:.85}
 }
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important;scroll-behavior:auto!important}
-  label.drop:hover,.kpi:hover,.banner-actions button:hover{transform:none}
+  .drop:hover,.kpi:hover,.banner-actions button:hover{transform:none}
 }
+
+/* === VISUAL RESTRUCTURING & COLUMN APPROVAL SYSTEM (v15.3) === */
+.rc-top-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);
+  padding:8px 14px;margin:10px 0 12px;font-size:.8rem;color:var(--muted);box-shadow:var(--shadow-sm);
+}
+.rc-top-strip .notice-inline{
+  display:inline-flex;align-items:center;gap:6px;color:#92400e;font-weight:600;
+}
+[data-theme="dark"] .rc-top-strip .notice-inline{color:#fbbf24}
+.rc-top-strip .notice-inline svg{width:15px;height:15px;flex:0 0 auto;color:#d97706}
+.rc-top-strip .lib-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.77rem}
+
+/* 3-Step Horizontal Workflow Stepper */
+.rc-stepper{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px;
+}
+.rc-step-item{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius-md);
+  cursor:pointer;transition:all .18s ease;text-align:right;box-shadow:var(--shadow-sm);
+}
+.rc-step-item:hover{border-color:#0ea5e9;transform:translateY(-1px)}
+.rc-step-num{
+  width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  font-weight:800;font-size:.84rem;background:var(--bg);color:var(--muted);
+  border:1.5px solid var(--line);flex:0 0 auto;
+}
+.rc-step-meta{min-width:0}
+.rc-step-meta strong{display:block;font-size:.86rem;color:var(--ink);line-height:1.25}
+.rc-step-meta small{display:block;font-size:.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-step-item.is-active{border-color:#0284c7;background:linear-gradient(135deg,rgba(14,165,233,.08),rgba(2,132,199,.03))}
+.rc-step-item.is-active .rc-step-num{background:#0284c7;color:#fff;border-color:#0284c7}
+.rc-step-item.is-done{border-color:#10b981;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(5,150,105,.02))}
+.rc-step-item.is-done .rc-step-num{background:#059669;color:#fff;border-color:#059669}
+.rc-step-item.is-error{border-color:#ef4444;background:rgba(239,68,68,.06)}
+.rc-step-item.is-error .rc-step-num{background:#dc2626;color:#fff;border-color:#dc2626}
+
+/* Collapsible Guide Card */
+.card.guide{padding:12px 16px;margin-bottom:14px}
+.card.guide details>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:2px 0;font-weight:700;color:var(--ink);
+}
+.card.guide details>summary::-webkit-details-marker{display:none}
+.card.guide .guide-toggle-hint{
+  font-size:.78rem;color:#0284c7;font-weight:700;padding:3px 10px;border-radius:999px;
+  background:rgba(14,165,233,.1);border:1px solid rgba(14,165,233,.25);
+}
+.card.guide details[open] .guide-toggle-hint::after{content:' ▲'}
+.card.guide details:not([open]) .guide-toggle-hint::after{content:' ▾'}
+
+/* Column Approval Checklist Bar */
+.col-approval-bar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;border-radius:var(--radius-md);margin:0 0 12px;
+  border:1.5px solid var(--line);background:var(--bg);
+}
+.col-approval-bar.is-ok{border-color:#10b981;background:rgba(16,185,129,.07)}
+.col-approval-bar.is-warn{border-color:#f59e0b;background:rgba(245,158,11,.08)}
+.col-approval-bar.is-err{border-color:#ef4444;background:rgba(239,68,68,.07)}
+.col-approval-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.app-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+  font-size:.79rem;font-weight:700;border:1px solid transparent;
+}
+.app-pill.ok{background:#d1fae5;color:#065f46;border-color:#6ee7b7}
+.app-pill.warn{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.app-pill.err{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+[data-theme="dark"] .app-pill.ok{background:rgba(16,185,129,.2);color:#6ee7b7;border-color:rgba(16,185,129,.4)}
+[data-theme="dark"] .app-pill.warn{background:rgba(245,158,11,.2);color:#fcd34d;border-color:rgba(245,158,11,.4)}
+[data-theme="dark"] .app-pill.err{background:rgba(239,68,68,.22);color:#fca5a5;border-color:rgba(239,68,68,.45)}
+
+/* Distinct Role Color-Coding for Selected Columns in Preview Tables */
+.role-legend{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.76rem;color:var(--muted);margin:4px 0 8px;
+}
+.role-dot{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-weight:700;font-size:.74rem}
+.role-dot.id{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+.role-dot.amt{background:#e0f2fe;color:#075985;border:1px solid #7dd3fc}
+.role-dot.part{background:#f3e8ff;color:#5b21b6;border:1px solid #c4b5fd}
+.role-dot.none{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+
+th.role-col-id{
+  background:linear-gradient(180deg,#ecfdf5,#d1fae5)!important;
+  border-top:3px solid #059669!important;color:#065f46!important;
+}
+td.role-col-id{background:rgba(16,185,129,.06)!important;font-weight:600}
+th.role-col-id select{border-color:#10b981!important;background:#fff!important;color:#065f46!important;font-weight:700}
+
+th.role-col-amt{
+  background:linear-gradient(180deg,#f0f9ff,#e0f2fe)!important;
+  border-top:3px solid #0284c7!important;color:#075985!important;
+}
+td.role-col-amt{background:rgba(14,165,233,.06)!important;font-weight:700}
+th.role-col-amt select{border-color:#0284c7!important;background:#fff!important;color:#075985!important;font-weight:700}
+
+th.role-col-part{
+  background:linear-gradient(180deg,#faf5ff,#f3e8ff)!important;
+  border-top:3px solid #7c3aed!important;color:#5b21b6!important;
+}
+td.role-col-part{background:rgba(124,58,237,.05)!important;font-weight:600}
+th.role-col-part select{border-color:#7c3aed!important;background:#fff!important;color:#5b21b6!important;font-weight:700}
+
+th.role-col-none{opacity:.78;background:var(--bg)!important;border-top:3px solid transparent}
+td.role-col-none{opacity:.72}
+
+.role-chip-mini{
+  display:inline-block;font-size:.68rem;font-weight:800;padding:1px 6px;border-radius:999px;margin-bottom:3px;
+}
+.role-chip-mini.id{background:#059669;color:#fff}
+.role-chip-mini.amt{background:#0284c7;color:#fff}
+.role-chip-mini.part{background:#7c3aed;color:#fff}
+
+[data-theme="dark"] th.role-col-id{background:rgba(16,185,129,.22)!important;color:#6ee7b7!important}
+[data-theme="dark"] td.role-col-id{background:rgba(16,185,129,.09)!important}
+[data-theme="dark"] th.role-col-id select{background:#0f172a!important;color:#6ee7b7!important}
+[data-theme="dark"] th.role-col-amt{background:rgba(14,165,233,.22)!important;color:#7dd3fc!important}
+[data-theme="dark"] td.role-col-amt{background:rgba(14,165,233,.09)!important}
+[data-theme="dark"] th.role-col-amt select{background:#0f172a!important;color:#7dd3fc!important}
+[data-theme="dark"] th.role-col-part{background:rgba(124,58,237,.22)!important;color:#c4b5fd!important}
+[data-theme="dark"] td.role-col-part{background:rgba(124,58,237,.09)!important}
+[data-theme="dark"] th.role-col-part select{background:#0f172a!important;color:#c4b5fd!important}
+
+/* Per-sheet validation strip */
+.sheet-val-strip{
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;
+}
+
+/* Organized Step 2 Controls Grid */
+.rc-step2-toolbar{
+  display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;
+  padding:12px 14px;border-radius:var(--radius-md);background:var(--bg);
+  border:1px solid var(--line);margin-bottom:12px;
+}
+.rc-step2-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:780px){
+  .rc-stepper{grid-template-columns:1fr}
+  .rc-step2-toolbar{grid-template-columns:1fr}
+}
+
+
+/* === FULLSCREEN COLUMN MAPPER ZOOM & COMPACT LAYOUT === */
+.mapper-zoom-bar{
+  display:inline-flex;align-items:center;gap:4px;
+  background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 5px;
+}
+.mapper-zoom-bar button{
+  min-height:28px;min-width:28px;padding:2px 8px;border-radius:999px;
+  border:1px solid transparent;background:transparent;color:var(--ink);
+  font-size:.82rem;font-weight:800;cursor:pointer;line-height:1;
+}
+.mapper-zoom-bar button:hover{background:rgba(14,165,233,.14);color:#0284c7}
+.mapper-zoom-bar .zoom-val{
+  min-width:44px;text-align:center;font-size:.78rem;font-weight:800;color:var(--ink-soft);
+}
+.mapper-zoom-bar .zoom-fit{
+  background:rgba(14,165,233,.1);color:#0284c7;border-color:rgba(14,165,233,.25);padding:2px 10px;font-size:.75rem;
+}
+.mapper-zoom-bar .zoom-fit:hover{background:#0284c7;color:#fff}
+
+.inline-column-mapper.rc-column-mapper-expanded{
+  padding:12px 16px!important;gap:6px!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-head{
+  padding-bottom:8px!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .sheet-val-strip{
+  margin:2px 0!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-map-status{
+  padding:5px 10px!important;font-size:.78rem!important;margin:0!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .role-legend{
+  margin:0!important;padding:0!important;font-size:.73rem!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-pickers{
+  margin:2px 0!important;gap:10px!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview{
+  margin-top:4px!important;
+}
+/* Override forced 240px column min-width so zooming/fitting actually shrinks columns cleanly */
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head{
+  min-width:0!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head select{
+  min-height:30px!important;font-size:.76rem!important;padding:2px 6px!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview table{
+  width:100%!important;min-width:0!important;
+  font-size:calc(0.84rem * var(--mapper-zoom, 1))!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview th,
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview td{
+  padding:calc(6px * var(--mapper-zoom, 1)) calc(8px * var(--mapper-zoom, 1))!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded[data-fit-mode="1"] .source-semantic-preview table{
+  table-layout:fixed!important;width:100%!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded[data-fit-mode="1"] .source-semantic-preview th,
+.inline-column-mapper.rc-column-mapper-expanded[data-fit-mode="1"] .source-semantic-preview td{
+  white-space:normal!important;word-break:break-word!important;line-height:1.25!important;
+  padding:5px 4px!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded[data-fit-mode="1"] .inline-map-head b{
+  font-size:.72rem!important;line-height:1.2!important;
+}
+.inline-column-mapper.rc-column-mapper-expanded[data-fit-mode="1"] .inline-map-head select{
+  width:100%!important;min-height:26px!important;font-size:.69rem!important;padding:1px 3px!important;
+}
+.inline-column-mapper .source-semantic-preview table{
+  font-size:calc(0.78rem * var(--mapper-zoom, 1));
+}
+.inline-column-mapper .source-semantic-preview[data-zoom-fit-wrap="1"] table{
+  table-layout:fixed;width:100%;
+}
+.inline-column-mapper .source-semantic-preview[data-zoom-fit-wrap="1"] th,
+.inline-column-mapper .source-semantic-preview[data-zoom-fit-wrap="1"] td{
+  white-space:normal;word-break:break-word;
+}
+
+
+/* === VIDEO-AUDIT VISUAL POLISH (5 UPGRADES) === */
+/* 1. Give Party 1 & Party 2 full width so inline column tables never get crushed vertically */
+.files{
+  grid-template-columns:1fr!important;
+  gap:16px!important;
+}
+.files-workspace:fullscreen .files,
+.files-workspace.rc-files-expanded .files{
+  grid-template-columns:1fr!important;
+}
+
+/* 2. Balanced 3-column currency settlement cards (no orphan YER card) */
+.statements{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit, minmax(260px, 1fr))!important;
+  gap:12px!important;
+}
+.stmt-card{
+  margin:0!important;
+  height:100%;
+}
+
+/* 3. Results table zoom/fit controls & clean full-width readability */
+.rc-results-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.rc-results-head h2{margin:0!important}
+.rc-results-export{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.rc-results-export .primary{
+  padding:9px 18px;font-weight:800;font-size:.9rem;box-shadow:0 6px 16px rgba(2,132,199,.22);
+}
+.reconciliation-results-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin:8px 0 6px;padding:6px 10px;border-radius:var(--radius-sm);
+  background:var(--bg);border:1px solid var(--line);font-size:.78rem;color:var(--muted);
+}
+.reconciliation-results-scroll table.reconciliation-results{
+  font-size:calc(0.84rem * var(--res-zoom, 1))!important;
+}
+.reconciliation-results-scroll[data-res-fit="1"] table.reconciliation-results{
+  table-layout:fixed!important;width:100%!important;min-width:0!important;
+}
+.reconciliation-results-scroll[data-res-fit="1"] th,
+.reconciliation-results-scroll[data-res-fit="1"] td{
+  white-space:normal!important;word-break:break-word!important;
+  padding:5px 4px!important;line-height:1.25!important;
+}
+.reconciliation-results-scroll[data-res-fit="1"] col{
+  width:auto!important;
+}
+
+/* 4. Compact collapsible Pre-Flight check card */
+#checks.preview-box{
+  padding:8px 14px!important;margin:10px 0!important;
+}
+#checks.preview-box details>summary{
+  cursor:pointer;font-weight:700;font-size:.86rem;color:var(--ink);
+}
+
+
+/* === 100% BROWSER ZOOM RESPONSIVE DENSITY === */
+html{
+  font-size:clamp(12px, 0.86vw, 14px)!important;
+}
+body{
+  padding:8px clamp(8px, 1vw, 16px)!important;
+}
+.card{
+  padding:14px 16px!important;
+  margin-bottom:12px!important;
+}
+header.banner{
+  padding:14px 18px!important;
+  margin-bottom:10px!important;
+}
+.rc-stepper{
+  gap:8px!important;margin-bottom:10px!important;
+}
+.rc-step-item{
+  padding:8px 12px!important;
+}
+.source-semantic-preview table,
+table.semantic-preview{
+  font-size:.76rem!important;
+}
+.source-semantic-preview th,
+.source-semantic-preview td,
+table.semantic-preview th,
+table.semantic-preview td{
+  padding:4px 6px!important;
+}
+.inline-map-head select{
+  min-height:28px!important;
+  padding:2px 6px!important;
+  font-size:.74rem!important;
+}
+.reconciliation-results th,
+.reconciliation-results td{
+  padding:5px 6px!important;
+  font-size:.78rem!important;
+}
+.rc-statements-row{
+  margin-top:12px;
+}
+.rc-statements-row .statements{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit, minmax(250px, 1fr))!important;
+  gap:10px!important;
+}
+.rc-bars-wrap .bars{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+  gap:6px 18px;
+}
+.stmt-card table td{
+  padding:3px 6px!important;
+  font-size:.79rem!important;
+}
+
+
+/* === ELIMINATE HARD-CODED 2300px MIN-WIDTHS AT 100% ZOOM === */
+.inline-column-mapper .semantic-preview,
+.inline-column-mapper .source-semantic-preview table,
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview table{
+  width:100%!important;
+  min-width:0!important;
+  table-layout:fixed!important;
+}
+.inline-column-mapper .semantic-preview th,
+.inline-column-mapper .semantic-preview td,
+.inline-column-mapper .source-semantic-preview th,
+.inline-column-mapper .source-semantic-preview td{
+  min-width:0!important;
+  max-width:none!important;
+  white-space:normal!important;
+  word-break:break-word!important;
+  overflow-wrap:anywhere!important;
+  padding:4px 4px!important;
+  font-size:.73rem!important;
+  line-height:1.25!important;
+}
+.inline-column-mapper .semantic-preview .preview-meta{
+  min-width:0!important;
+  width:86px!important;
+}
+.inline-map-head,
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head{
+  min-width:0!important;
+  width:100%!important;
+  gap:4px!important;
+}
+.inline-map-head b{
+  font-size:.72rem!important;
+  line-height:1.2!important;
+}
+.inline-map-head select,
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head select{
+  min-width:0!important;
+  max-width:100%!important;
+  width:100%!important;
+  min-height:26px!important;
+  padding:2px 3px!important;
+  font-size:.7rem!important;
+}
+.inline-source-name{
+  font-size:.66rem!important;
+  line-height:1.15!important;
+}
+.role-chip-mini{
+  font-size:.64rem!important;
+  padding:1px 4px!important;
+}
+
+/* Results table fits 100% viewport width cleanly on laptops without horizontal scroll */
+table.reconciliation-results{
+  width:100%!important;
+  min-width:0!important;
+  table-layout:fixed!important;
+  font-size:calc(0.75rem * var(--res-zoom, 1))!important;
+}
+.reconciliation-results th,
+.reconciliation-results td{
+  min-width:0!important;
+  max-width:none!important;
+  white-space:normal!important;
+  word-break:break-word!important;
+  overflow-wrap:anywhere!important;
+  padding:4px 4px!important;
+  line-height:1.25!important;
+}
+.reconciliation-results td.num{
+  white-space:nowrap!important;
+  font-size:calc(0.72rem * var(--res-zoom, 1))!important;
+}
+.reconciliation-results td:first-child{min-width:0!important}
+.reconciliation-results td.note-edit{min-width:0!important}
+.reconciliation-results .status-pill{
+  font-size:.69rem!important;
+  padding:2px 6px!important;
+  white-space:normal!important;
+  display:inline-block;
+  line-height:1.2;
+}
+.reconciliation-results .sm{
+  font-size:.68rem!important;
+  padding:2px 6px!important;
+}
+
 </style>
 </head>
 <body>
@@ -876,57 +1494,81 @@ footer.rights small{display:block;margin-top:4px;opacity:.85}
   </div>
 </header>
 
-<div class="notice" role="note">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-  <span>تنبيه: المطابقة آلية وقد تحتوي على أخطاء. يرجى مراجعة النتائج والتأكد منها قبل اعتمادها.</span>
+<div class="rc-top-strip">
+  <span class="notice-inline" role="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    تنبيه: المطابقة آلية — راجع النتائج قبل الاعتماد النهائي.
+  </span>
+  <div class="lib-inline" id="libStatus">
+    <span>حالة المحرك: جاري التحقق من المكتبات...</span>
+    <span id="perfInfo" style="color:var(--ink-soft);font-weight:600">بانتظار رفع الملفات</span>
+  </div>
 </div>
 
-<div class="status-bar" id="libStatus">
-  <span>حالة المحرك: جاري التحقق من المكتبات...</span>
-  <span id="perfInfo">بانتظار رفع الملفات والضغط على «بدء المطابقة»</span>
-</div>
+<nav class="rc-stepper" id="rcStepper" aria-label="خطوات العمل">
+  <button type="button" class="rc-step-item is-active" id="stepNav1" onclick="document.getElementById('step1Card')?.scrollIntoView({behavior:'smooth'})">
+    <span class="rc-step-num">1</span>
+    <span class="rc-step-meta"><strong>رفع الملفات وتعميد الأعمدة</strong><small id="stepSub1">ارفع ملفات الطرفين واختر الأعمدة</small></span>
+  </button>
+  <button type="button" class="rc-step-item" id="stepNav2" onclick="document.getElementById('map')?.scrollIntoView({behavior:'smooth'})">
+    <span class="rc-step-num">2</span>
+    <span class="rc-step-meta"><strong>التحقق والجاهزية وقواعد المحرك</strong><small id="stepSub2">بانتظار اكتمال الطرفين</small></span>
+  </button>
+  <button type="button" class="rc-step-item" id="stepNav3" onclick="document.getElementById('out')?.scrollIntoView({behavior:'smooth'})">
+    <span class="rc-step-num">3</span>
+    <span class="rc-step-meta"><strong>نتائج المطابقة والتصدير</strong><small id="stepSub3">لم تبدأ المطابقة بعد</small></span>
+  </button>
+</nav>
 
 <section class="card guide">
-  <div class="guide-head">
-    <h2><span class="step-badge">✦</span> جهّز ملفك قبل المطابقة</h2>
-    <label class="guide-picker">نوع المطابقة: <select id="docType"></select></label>
-  </div>
-  <div id="guideBody"></div>
+  <details id="guideDetails">
+    <summary>
+      <span style="display:inline-flex;align-items:center;gap:8px"><span class="step-badge">✦</span> جهّز ملفك قبل المطابقة</span>
+      <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <label class="guide-picker" onclick="event.stopPropagation()">نوع المطابقة: <select id="docType"></select></label>
+        <span class="guide-toggle-hint">دليل التجهيز</span>
+      </span>
+    </summary>
+    <div id="guideBody" style="margin-top:10px"></div>
+  </details>
 </section>
 
-<section class="card">
+<section class="card" id="step1Card">
   <h2>
     <span class="step-badge">1</span>
     رفع الملفات وفحص الأوراق
     <span class="card-subtitle">لا تبدأ المطابقة تلقائياً حتى تضغط زر البدء</span>
   </h2>
+  <div class="files-workspace" id="filesWorkspace">
+    <div class="files-workspace-toolbar"><div><strong>مساحة تحديد أعمدة الملفات</strong><small>اعرض الطرفين ومعاينات الملفات والحقول المرتبطة في مساحة واحدة.</small></div><button type="button" id="btnExpandFiles" aria-pressed="false">⛶ توسيع مساحة العمل</button></div>
   <div class="files">
     <div>
-      <label class="drop side0" id="drop0">
+      <div class="drop side0" id="drop0">
         <div class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
         <span class="side-tag">الطرف الأول</span>
         <strong>ملفات الطرف الأول (الأساس / القديم)</strong>
         <small>يدعم XLSX, XLS, CSV, TSV — يمكنك رفع عدة ملفات معاً أو السحب والإفلات</small>
-        <span class="drop-cta">اختيار أو إسقاط الملفات</span>
-        <input type="file" id="f0" class="sr-only" accept=".xlsx,.xls,.csv,.tsv" multiple>
-      </label>
+        <button type="button" class="drop-cta" data-file-picker="0">اختيار أو إسقاط الملفات</button>
+        <input type="file" id="f0" class="drop-file-input" accept=".xlsx,.xls,.csv,.tsv" multiple>
+      </div>
       <div id="i0"></div>
     </div>
     <div>
-      <label class="drop side1" id="drop1">
+      <div class="drop side1" id="drop1">
         <div class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
         <span class="side-tag">الطرف الثاني</span>
         <strong>ملفات الطرف الثاني (المقابل / الجديد)</strong>
         <small>يدعم XLSX, XLS, CSV, TSV — يُحفظ اسم الملف والورقة للتمييز والتصفية</small>
-        <span class="drop-cta">اختيار أو إسقاط الملفات</span>
-        <input type="file" id="f1" class="sr-only" accept=".xlsx,.xls,.csv,.tsv" multiple>
-      </label>
+        <button type="button" class="drop-cta" data-file-picker="1">اختيار أو إسقاط الملفات</button>
+        <input type="file" id="f1" class="drop-file-input" accept=".xlsx,.xls,.csv,.tsv" multiple>
+      </div>
       <div id="i1"></div>
     </div>
+  </div>
   </div>
   <div class="start-bar" id="topStartBar">
     <div class="hint" id="readyHint">ارفع ملفاً واحداً على الأقل في كل طرف لمراجعة الأعمدة ثم اضغط «بدء المطابقة».</div>
@@ -1271,7 +1913,6 @@ const TOTAL_ROW_RE = /^\s*((إجمالي|اجمالي|الإجمالي|الاج�
 const SUMMARY_SHEET_RE = /(ملخص|لوحة|فوارق|حسابات_اللوحة|قوائم|مطابقة|تقرير|الخلاصة|الخلاصه|نتيجة|summary|dashboard|pivot|overview)/i;
 const ID_HEADER_RE = /(رقم|كود|رمز|معرف|باركود|هاتف|جوال|حساب|مرجع|فاتورة|سند|تحليلي|عميل|مورد|موظف|صنف|code|id|no\.?|num|ref|inv|acct|account|barcode|phone|sku)/i;
 const CURR_HEADER_RE = /(عملة|العملة|currency|curr|ccy|ac_y|وحدة|الوحدة|unit|uom)/i;
-const PART_HEADER_RE = /(عملة|العملة|currency|curr|ccy|ac_y|فئة|الفئة|نوع|النوع|تصنيف|category|type|مستودع|مخزن|warehouse|فرع|الفرع|branch|اقليم|إقليم|region|وحدة|unit)/i;
 const NAME_HEADER_RE = /(اسم|الاسم|بيان|البيان|وصف|الوصف|عميل|مورد|موظف|صنف|حساب|طرف|جهة|name|desc|description|party|account|item|employee|customer|vendor)/i;
 
 function analyzeSheet(rawObj, overrideHeaderRow = null){
@@ -1441,7 +2082,23 @@ const SYN_LIST = [
 ];
 const synTag = n => { const idx = SYN_LIST.findIndex(r => r.test(n)); return idx < 0 ? normKey(n) : '#' + idx; };
 
-function mergeSideParts(parts){
+function mergeSideParts(inputParts){
+  const parts = inputParts.map(part => {
+    const profile = sourceSemanticProfiles[part.sourceKey] || {};
+    const used = new Set();
+    const roleByIndex = new Map();
+    Object.entries(profile).forEach(([role, rawIndex]) => {
+      const idx = Number(rawIndex);
+      if(Number.isInteger(idx) && idx >= 0 && idx < part.names.length && !used.has(idx)){
+        used.add(idx); roleByIndex.set(idx, role);
+      }
+    });
+    if(!roleByIndex.size) return part;
+    const canonical = Object.fromEntries(INLINE_SEMANTIC_FIELDS.map(([key,label])=>[key,label]));
+    const names = part.names.map((name,i)=>roleByIndex.has(i)?canonical[roleByIndex.get(i)]:name);
+    const cols = part.cols.map(c=>({...c,name:names[c.i],originalName:c.name}));
+    return {...part,names,cols,data:part.data.map(d=>({...d,r:d.r.slice()}))};
+  });
   const names = [...parts[0].names];
   const types = parts[0].cols.map(c => c.type);
   const data = [], guessed = [];
@@ -1528,21 +2185,68 @@ function parsePartitionMap(text){
   }).filter(x => x.target);
 }
 
+function guessSemanticColumnMap(sideIdx){
+ const cols=F[sideIdx]?F[sideIdx].cols:[];const pick=re=>{const c=cols.find(x=>re.test(x.name));return c?c.i:'';};
+ const m={mainCode:pick(/رقم الحساب الرئيسي|كود الحساب الرئيسي|رقم الحساب(?!.*(تحليلي|فرعي))|account.?no|main.?code/i),analyticCode:pick(/تحليلي|حساب فرعي|رقم فرعي|كود فرعي|رقم العميل|رقم المورد|رقم الموظف|sub.?code|analyt/i),mainName:pick(/اسم الحساب الرئيسي|اسم الحساب|account.?name|main.?name/i),analyticName:pick(/اسم تحليلي|اسم فرعي|اسم العميل|اسم المورد|اسم الموظف|analyt.*name|sub.*name/i),debit:pick(/مدين|debit|\bdr\b/i),credit:pick(/دائن|credit|\bcr\b/i),currency:pick(/عملة|currency/i),branch:pick(/فرع|وحدة|branch|unit/i),date:pick(/تاريخ|date/i),balance:pick(/رصيد|مبلغ|amount|balance|net/i),reference:pick(/مرجع|reference|voucher|document.?no/i)};
+ if(m.mainCode!==''&&m.mainCode===m.analyticCode)m.analyticCode='';if(m.mainName!==''&&m.mainName===m.analyticName)m.analyticName='';return m;
+}
+function ensureSemanticNetColumn(sideIdx){
+ const side=F[sideIdx];if(!side)return -1;
+ if(Number.isInteger(side.semanticNetIndex)&&side.semanticNetIndex===side.names.length-1){side.names.pop();side.cols.pop();side.data.forEach(d=>d.r.pop());}
+ delete side.semanticNetIndex;
+ const m=semanticColumnMap[sideIdx]||{};const di=m.debit===''||m.debit==null?-1:Number(m.debit);const ci=m.credit===''||m.credit==null?-1:Number(m.credit);if(di<0&&ci<0)return -1;
+ const index=side.names.length,name='صافي مخصص (مدين − دائن)';side.names.push(name);
+ side.data.forEach(d=>{const rd=di>=0?d.r[di]:'';const rc=ci>=0?d.r[ci]:'';const dv=isBlankOrDash(rd)?0:parseMoney(rd);const cv=isBlankOrDash(rc)?0:parseMoney(rc);d.r.push(dv===null||cv===null?'غير مقروء':fromScaled(dv-cv));});
+ const col=profileCols([name],side.data)[0];side.cols.push({...col,i:index,isDcNet:true,type:'num'});side.semanticNetIndex=index;return index;
+}
+function getSemanticDisplayColumns(side){
+ const m=semanticColumnMap[side]||{};
+ return INLINE_SEMANTIC_FIELDS.filter(([key])=>m[key]!==''&&m[key]!=null)
+  .map(([key,label])=>({key,label,index:Number(m[key])}));
+}
+function applySemanticColumnMapping(opts={}){
+ if(!F[0]||!F[1])return;
+ if(!semanticColumnMap[0])semanticColumnMap[0]=guessSemanticColumnMap(0);
+ if(!semanticColumnMap[1])semanticColumnMap[1]=guessSemanticColumnMap(1);
+ const valid=(side,key)=>{
+  const raw=semanticColumnMap[side]?.[key];
+  if(raw===''||raw==null)return -1;
+  const n=Number(raw);
+  return Number.isInteger(n)&&n>=0&&n<F[side].names.length?n:-1;
+ };
+ const na=ensureSemanticNetColumn(0),nb=ensureSemanticNetColumn(1),out=[];
+ const add=(role,key,label)=>{
+  const a=valid(0,key),b=valid(1,key);
+  if(a>=0&&b>=0)out.push({role,a,b,semanticGenerated:true,semanticKey:key,semanticLabel:label});
+ };
+ add('key','mainCode','رقم الحساب الرئيسي');add('key','analyticCode','رقم الحساب التحليلي');
+ add('name','mainName','اسم الحساب الرئيسي');add('name','analyticName','اسم الحساب التحليلي');
+ add('partition','currency','العملة');add('partition','branch','الفرع / الوحدة');add('date','date','التاريخ');add('key','reference','المرجع');
+ const ba=valid(0,'balance'),bb=valid(1,'balance');
+ if(na>=0&&nb>=0)out.push({role:'amount',a:na,b:nb,semanticGenerated:true,semanticLabel:'صافي المدين − الدائن'});
+ else if(ba>=0&&bb>=0)out.push({role:'amount',a:ba,b:bb,semanticGenerated:true,semanticLabel:'الرصيد / المبلغ'});
+ pairs=[...pairs.filter(p=>!p.semanticGenerated),...out];
+ applyDocType();
+ if(opts.render!==false)renderMapping();
+ markStale();
+}
 function buildRowClassifier(sideIdx){
   const side = F[sideIdx];
   const rules = parseCategoryRules(cfg.categoryRules);
   const pMap = parsePartitionMap(cfg.partitionMap);
 
   // Identify explicit category column, account name column, analytical name column, main account code column, analytical code column
+  const semantic = semanticColumnMap[sideIdx] || {};
+  const bySemantic = key => semantic[key] === '' || semantic[key] == null ? null : side.cols.find(c => c.i === Number(semantic[key])) || null;
   const explicitCatCol = side.cols.find(c => c.type === 'text' && /^(الفئة|فئة|النوع|نوع|التصنيف|تصنيف|category|type)$/i.test(c.name.trim()));
-  const accNameCol = side.cols.find(c => c.type === 'text' && /(اسم الحساب|الحساب الرئيسي|account.?name)/i.test(c.name));
+  const accNameCol = bySemantic('mainName') || side.cols.find(c => c.type === 'text' && /(اسم الحساب|الحساب الرئيسي|account.?name)/i.test(c.name));
   const nameP = pairs.find(p => p.role === 'name');
-  const mainNameCol = nameP ? side.cols[nameP[sideIdx ? 'b' : 'a']] : side.cols.find(c => c.type === 'text' && NAME_HEADER_RE.test(c.name));
+  const mainNameCol = bySemantic('analyticName') || (nameP ? side.cols[nameP[sideIdx ? 'b' : 'a']] : side.cols.find(c => c.type === 'text' && NAME_HEADER_RE.test(c.name)));
 
   // Identify Master/Main code col vs Analytical code col
-  const idCols = side.cols.filter(c => c.type === 'id' && !c.serial);
-  const mainCodeCol = idCols.find(c => /(رقم الحساب|الحساب الرئيسي|account.?no)/i.test(c.name)) || idCols.find(c => c.avgLen >= cfg.masterCodeMinLen);
-  const analytCodeCol = idCols.find(c => c !== mainCodeCol && /(تحليلي|عميل|موظف|مورد|فرعي|sub|analyt)/i.test(c.name)) || idCols.find(c => c !== mainCodeCol);
+  const idCols = side.cols.filter(c => ['id','text','num'].includes(c.type) && !c.serial);
+  const mainCodeCol = bySemantic('mainCode') || idCols.find(c => /(رقم الحساب|الحساب الرئيسي|account.?no)/i.test(c.name)) || idCols.find(c => c.avgLen >= cfg.masterCodeMinLen);
+  const analytCodeCol = bySemantic('analyticCode') || idCols.find(c => c !== mainCodeCol && /(تحليلي|عميل|موظف|مورد|فرعي|sub|analyt)/i.test(c.name)) || idCols.find(c => c !== mainCodeCol);
   const keyP = pairs.find(p => p.role === 'key');
   const primaryIdCol = analytCodeCol || (keyP ? side.cols[keyP[sideIdx ? 'b' : 'a']] : mainCodeCol);
 
@@ -1584,20 +2288,24 @@ function buildRowClassifier(sideIdx){
       }
     }
 
-    // 2. Determine Semantic Category
+    // 2. Determine Semantic Category (only when Auto-Category is explicitly enabled)
+    if(!cfg.enableAutoCategory){
+      return {cat: 'عام', level, masterCode, analytCode};
+    }
     let cat = '';
-    // Priority A: Explicit Category column (mapped through partitionMap)
+    // Priority A: Explicit Category column (normalized through partitionMap AND categoryRules)
     if(explicitCatCol && !isBlankOrDash(d.r[explicitCatCol.i])){
       const rawCat = String(d.r[explicitCatCol.i]).trim();
       const mapped = applyPartitionMap(rawCat);
-      // Still refine general "سلف وعهد الموظفين" if row name/account explicitly tells سلفة vs عهدة!
       const rawNorm = normArabicPlain(mapped);
+      const stripAl = s => s.replace(/(^|\s)ال(?=..)/g, '$1');
       if(rawNorm.includes('سلف وعهد')){
         const probe = normArabicPlain([accNameCol ? d.r[accNameCol.i] : '', mainNameCol ? d.r[mainNameCol.i] : ''].join(' '));
         const hit = rules.find(r => r.kws.some(kw => probe.includes(kw)));
         cat = hit ? hit.cat : mapped;
       }else{
-        cat = mapped;
+        const ruleHit = rules.find(r => stripAl(normArabicPlain(r.cat)) === stripAl(rawNorm) || r.kws.some(kw => rawNorm.includes(kw)));
+        cat = ruleHit ? ruleHit.cat : mapped;
       }
     }
     // Priority B: Partition Map on Account Name
@@ -1637,9 +2345,15 @@ function buildRowClassifier(sideIdx){
 // ============================================================================
 // 6. APP STATE & CONFIG
 // ============================================================================
+let expandedColumnMapperSide = null;
 let P = [[], []];
 let F = [null, null];
 let pairs = [];
+let semanticColumnMap = [null, null];
+let inlineColumnMappingTouched = [false, false];
+let sourceSemanticProfiles = Object.create(null);
+let selectedSourceKey = [null, null];
+let selectedFileName = [null, null];
 let results = [];
 let controlAudit = [];      // مطابقة_الرقابية audit log (both sides)
 let keySafetyWarnings = []; // Disabled key warnings per category
@@ -1677,7 +2391,7 @@ let cfg = {
   maxDays: 3,
   minNameSim: 0.72,
   masterCodeMinLen: 7,       // Codes with >= 7 digits treated as Master/Control candidates
-  enableAutoCategory: true,  // Automatically classify & partition by Semantic Account Type
+  enableAutoCategory: false, // Disabled by default: match directly on selected symmetric columns
   enableControlDedup: true,  // Detect & exclude Master/Control accounts that equal Analytical sums
   enableKeySafetyGuard: true,// Disable key matching when overlapping keys map to different names
   enableReclassPass: true,   // Pass 2: cross-category reclassification detection
@@ -1847,6 +2561,7 @@ const DISTINCT_NAMES = new Set(['محمد','احمد','محمود','حامد','�
 function tokenAlike(a, b){
   if(a === b) return 1.0;
   if(DISTINCT_NAMES.has(a) && DISTINCT_NAMES.has(b)) return 0;
+  if(a.length >= 3 && a.replace(/ظ/g, 'ض') === b.replace(/ظ/g, 'ض')) return 0.95;
   const latA = /[a-z]/.test(a), latB = /[a-z]/.test(b);
   if(latA !== latB){
     const ba = toBones(a), bb = toBones(b);
@@ -1870,7 +2585,7 @@ function makeNormalizer(){
       .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
       .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و');
     for(let k = 0; k < 3; k++){
-      s = s.replace(/^(?:سلفه?\s*(?:الموظف)?|عهده?|معدل|المهندس|مهندس|الدكتور|الاستاذ|الهندي)\s*[-–—:/]*\s*/i, '');
+      s = s.replace(/^(?:سلفه?\s*(?:الموظفين|الموظف)?|سلف\s*[-–—:/]+|عهده?\s*(?:الموظفين|الموظف)?|عهد\s*[-–—:/]+|ذمه?\s*[-–—:/]+|حساب\s*[-–—:/]+|معدل|المهندس|مهندس|الدكتور|الاستاذ|الهندي)\s*[-–—:/]*\s*/i, '');
     }
     s = s.replace(/^(?:(?:ا\s*\.\s*)?[ماد]\s*[\/\\]\s*)+/, '');
     s = s.replace(/^[-–—:/\s]+/, '');
@@ -1897,11 +2612,11 @@ function makeNormalizer(){
       }
     }
     s = s.replace(/[-–—_/\\(),.:;]+/g, ' ')
-      .replace(/(^|\s)(عبد|ابو)\s+ال/g, '$1$2ال')
-      .replace(/\bعبد\s+ربه\b/g, 'عبدربه')
-      .replace(/(^|\s)(ابو)\s+(?=\S{3})/g, '$1$2')
+      .replace(/(^|\s)(عبد|ابو|بو)\s+ال/g, '$1$2ال')
+      .replace(/(^|\s)عبد\s+ربه(?=\s|$)/g, '$1عبدربه')
+      .replace(/(^|\s)ابو\s+بكر(?=\s|$)/g, '$1ابوبكر')
+      .replace(/(^|\s)(ابو|بو)\s+(?=\S{3})/g, '$1$2')
       .replace(/صناديق/g, 'صندوق')
-      .replace(/\bابو\s+بكر\b/g, 'ابوبكر')
       .replace(/\b(abd|abu)[\s-]+(al|el)?[\s-]*/gi, '$1')
       .replace(/\s+/g, ' ').trim().toLowerCase();
     return s;
@@ -1974,7 +2689,15 @@ function fallbackName(d, s){
   return c ? String(d.r[c.i]).trim() : '';
 }
 function resolveEntityName(d, s){
-  const mapped = pairs.filter(p => p.role === 'name')
+  const namePairs = pairs.filter(p => p.role === 'name');
+  // Prioritize the analytical/entity name column alone when mapped so differing parent/main account
+  // labels across systems never dilute entity-name similarity or break 1-to-N grouping.
+  const analyticPair = namePairs.find(p => p.semanticKey === 'analyticName');
+  if(analyticPair){
+    const av = String(d.r[analyticPair[s ? 'b' : 'a']] ?? '').trim();
+    if(isUsefulEntityName(av)) return av;
+  }
+  const mapped = namePairs
     .map(p => String(d.r[p[s ? 'b' : 'a']] ?? '').trim())
     .filter(isUsefulEntityName);
   if(mapped.length) return [...new Set(mapped)].join(' - ');
@@ -2214,6 +2937,21 @@ function runReconciliation(){
   const allDetectedCats = new Set([...activeTagged0.map(x => x.meta.cat), ...activeTagged1.map(x => x.meta.cat)]);
   const useCatPartition = cfg.enableAutoCategory && allDetectedCats.size > 1;
 
+  // General-purpose account-type family detector (prevents merging advances + custody together while still uniting temp + perm advances)
+  const getAcctFamily = (d, sideIdx, meta, rawName) => {
+    const mIdx = pairs.find(p => p.semanticKey === 'mainName')?.[sideIdx ? 'b' : 'a'];
+    const mainTxt = normKey((mIdx != null ? d.r[mIdx] : '') || '');
+    const nameTxt = normKey(rawName || '');
+    const probe = mainTxt || nameTxt;
+    if(/سلف/.test(probe)) return 'adv';
+    if(/عهد/.test(probe)) return 'cust';
+    if(/بنك|صندوق|نقد|خزين/.test(probe) && !/موظف/.test(probe)) return 'cash';
+    if(/ذم|مدين|عميل|عملا/.test(probe)) return 'rec';
+    if(/مورد|داين/.test(probe)) return 'pay';
+    if(/قرض|تمويل/.test(probe)) return 'loan';
+    return 'gen';
+  };
+
   // Build normalized working units
   const buildUnits = (sideIdx, list) => {
     if(cfg.mode === 'balances'){
@@ -2221,17 +2959,18 @@ function runReconciliation(){
       list.forEach(({d, meta, rawName}) => {
         const curPart = getCurrPart(d, sideIdx);
         const cat = useCatPartition ? meta.cat : 'الكل';
+        const acctFam = getAcctFamily(d, sideIdx, meta, rawName);
         const ck = getCompKey(d, sideIdx);
         const cn = cleanText(rawName);
         // For Cash/Banks/Inventory, keep distinct bank account numbers (5+ digits inside name) separate!
         const bankAcctNums = (meta.cat === 'الصناديق والبنوك والمخازن')
           ? (toStdDigits(rawName).match(/\d{5,}/g) || []).join('_') : '';
         const nameKey = bankAcctNums ? `${cn}#${bankAcctNums}` : cn;
-        const gKey = (nameKey && N_COLS.length) ? `${cat}||${curPart}||N||${nameKey}||${ck.replace(/\|/g, '') ? ck : ''}`
-          : (ck ? `${cat}||${curPart}||K||${ck}` : `${cat}||${curPart}||R||${d.id}`);
+        const gKey = (nameKey && N_COLS.length) ? `${cat}||${acctFam}||${curPart}||N||${nameKey}||${ck.replace(/\|/g, '') ? ck : ''}`
+          : (ck ? `${cat}||${acctFam}||${curPart}||K||${ck}` : `${cat}||${acctFam}||${curPart}||R||${d.id}`);
         if(!buckets.has(gKey)){
           buckets.set(gKey, {
-            side: sideIdx, cat: meta.cat, partCat: cat, curPart, rows: [], compKey: ck,
+            side: sideIdx, cat: meta.cat, partCat: cat, acctFam, curPart, rows: [], compKey: ck,
             rawKeys: [], rawNames: [], cleanName: cn, bankAcctNums,
             toks: tokenize(rawName), amts: M_COLS.map(() => 0), day: getDay(d, sideIdx)
           });
@@ -2250,6 +2989,7 @@ function runReconciliation(){
         return {
           uid: `${sideIdx}_${idx}`, side: sideIdx, cat: meta.cat,
           partCat: useCatPartition ? meta.cat : 'الكل',
+          acctFam: getAcctFamily(d, sideIdx, meta, rawName),
           curPart: getCurrPart(d, sideIdx),
           rows: [d], compKey: getCompKey(d, sideIdx),
           rawKeys: [getRawKey(d, sideIdx)].filter(Boolean),
@@ -2276,23 +3016,35 @@ function runReconciliation(){
     .filter(x => x.length === 2 && x[0].length && x[1].length);
   const hasAll = (toks, req) => req.every(r => toks.some(t => tokenAlike(t, r) >= 0.85));
 
+  function isSoftFirstPair(a, b){
+    return (a === 'عمر' && b === 'عمرو') || (a === 'عمرو' && b === 'عمر');
+  }
+
   function nameSim(uA, uB, requireFirst = cfg.strictFirstToken){
     if(uA.cleanName && uA.cleanName === uB.cleanName) return 1.0;
     const x = uA.toks, y = uB.toks;
     if(!x.length || !y.length) return 0;
     if(aliasPairs.some(([l, r]) => (hasAll(x, l) && hasAll(y, r)) || (hasAll(x, r) && hasAll(y, l)))) return 1.0;
-    if(requireFirst && tokenAlike(x[0], y[0]) < 0.8) return 0;
+    const softFirst = isSoftFirstPair(x[0], y[0]);
+    if(requireFirst && tokenAlike(x[0], y[0]) < 0.8 && !softFirst) return 0;
     const left = [...y];
-    let wMatchA = 0, wTotA = 0, matchedCnt = 0;
-    x.forEach(wx => {
+    let wMatchA = 0, wTotA = 0, matchedCnt = 0, restMatchedCnt = 0;
+    x.forEach((wx, xi) => {
       const w = idf(wx); wTotA += w;
       let bestI = -1, bestS = 0;
       for(let i = 0; i < left.length; i++){
-        const sc = tokenAlike(wx, left[i]);
+        let sc = tokenAlike(wx, left[i]);
+        if(sc < 0.85 && xi === 0 && softFirst && isSoftFirstPair(wx, left[i])) sc = 0.85;
         if(sc > bestS){ bestS = sc; bestI = i; }
       }
-      if(bestI >= 0 && bestS >= 0.8){ wMatchA += w * bestS; matchedCnt++; left.splice(bestI, 1); }
+      if(bestI >= 0 && bestS >= 0.8){
+        wMatchA += w * bestS;
+        matchedCnt++;
+        if(xi > 0) restMatchedCnt++;
+        left.splice(bestI, 1);
+      }
     });
+    if(softFirst && restMatchedCnt < 2) return 0;
     if(matchedCnt === 0) return 0;
     const wTotB = y.reduce((t, wy) => t + idf(wy), 0);
     const cov = Math.min(1, wMatchA / (Math.min(wTotA, wTotB) || 1));
@@ -2443,7 +3195,7 @@ function runReconciliation(){
 
     // STAGE 0.5: Exact Identity Pass (guarantees 100% self-match for identical rows/buckets)
     {
-      const exactSig = u => [u.compKey || '', (u.cleanName || `RAW:${u.rawNames.join('|')}`), u.day ?? '', u.amts.map(x => Number.isNaN(x) ? 'NaN' : String(x)).join('|')].join('§');
+      const exactSig = u => [useKeyHere ? (u.compKey || '') : '', (u.cleanName || `RAW:${u.rawNames.join('|')}`), u.day ?? '', u.amts.map(x => Number.isNaN(x) ? 'NaN' : String(x)).join('|')].join('§');
       const bBySig = new Map();
       pB().forEach(b => { const sg = exactSig(b); (bBySig.get(sg) || bBySig.set(sg, []).get(sg)).push(b); });
       pA().forEach(a => {
@@ -2592,7 +3344,7 @@ function runReconciliation(){
           const target = one.mainAmt;
           const pool = [...getDstCandidates(one)].filter(u => srcSide === 0 ? freeB.has(u) : freeA.has(u))
             .map(u => ({u, v: u.mainAmt, s: srcSide === 0 ? nameSim(one, u, false) : nameSim(u, one, false), g: srcSide === 0 ? dateGap(one, u) : dateGap(u, one)}))
-            .filter(c => c.g <= cfg.maxDays && !Number.isNaN(c.v) && c.v !== 0 && c.s >= 0.45)
+            .filter(c => c.g <= cfg.maxDays && !Number.isNaN(c.v) && c.v !== 0 && c.s >= 0.80 && (c.u.acctFam === one.acctFam || !one.acctFam || !c.u.acctFam))
             .sort((x, y) => y.s - x.s || Math.abs(y.v) - Math.abs(x.v)).slice(0, 16);
           if(pool.length < 2) return;
           const found = []; let ops = 0;
@@ -2620,7 +3372,12 @@ function runReconciliation(){
     if(cfg.enableGrouping && cfg.mode === 'balances' && M_COLS.length){
       const indexByName = list => {
         const map = new Map();
-        list.forEach(u => { if(u.cleanName){ const arr = map.get(u.cleanName) || []; arr.push(u); map.set(u.cleanName, arr); } });
+        list.forEach(u => {
+          if(u.cleanName){
+            const gk = `${u.cleanName}||${u.acctFam || 'gen'}`;
+            const arr = map.get(gk) || []; arr.push(u); map.set(gk, arr);
+          }
+        });
         return map;
       };
       const aByName = indexByName(pA()), bByName = indexByName(pB());
@@ -2631,9 +3388,12 @@ function runReconciliation(){
         if(!as.length || !bs.length || all.length < 3 || as[0].toks.length < 2 || isBlocked(as, bs) || all.some(u => Number.isNaN(u.mainAmt))) return;
         const sa = as.reduce((t, u) => t + u.mainAmt, 0), sb = bs.reduce((t, u) => t + u.mainAmt, 0);
         const note = `تجميع ${as.length} مقابل ${bs.length} لنفس الاسم`;
+        const isGroupedRev = sa !== 0 && Math.abs(sa + sb) <= Math.max(absTolS, 1);
         if(allAmtsClose(as, bs)) classifyMatch(as, bs, false, 'تجميع حسابات نفس الكيان', 94, [note]);
-        else pushResult(as[0].cat, curPart, as, bs, 'diff', 'تجميع حسابات نفس الكيان', 90,
-          [note, sa === -sb ? 'عكس إشارة لمجموع الحسابات' : `فرق في الرصيد (${fmtNum(fromScaled(sa - sb))})`]);
+        else pushResult(as[0].cat, curPart, as, bs, 'diff',
+          isGroupedRev ? 'عكس إشارة (مدين ↔ دائن) بعد التجميع' : 'تجميع حسابات نفس الكيان',
+          isGroupedRev ? 96 : 90,
+          [note, isGroupedRev ? 'عكس إشارة (مدين/دائن) — نفس مجموع القيمة بعكس الاتجاه' : `فرق في الرصيد (${fmtNum(fromScaled(sa - sb))})`]);
       });
     }
 
@@ -2654,7 +3414,7 @@ function runReconciliation(){
           const g = dateGap(a, b); if(g > cfg.maxDays) return;
           const keySame = useKeyHere && a.compKey && a.compKey === b.compKey;
           const sim = nameSim(a, b, cfg.strictFirstToken);
-          const isExactRev = (a.mainAmt === -b.mainAmt && a.mainAmt !== 0);
+          const isExactRev = (Math.abs(a.mainAmt) >= zeroTolS && Math.abs(a.mainAmt + b.mainAmt) <= Math.max(absTolS, 1));
           // كل طرف فيه اسم لا مقابل له في الآخر + فرق مبلغ جوهري = شخصان مختلفان غالباً
           const lone = (p, q) => p.some(t => !q.some(u => tokenAlike(t, u) >= 0.8));
           const gap = Math.abs(a.mainAmt - b.mainAmt) / Math.max(SCALE, Math.abs(a.mainAmt), Math.abs(b.mainAmt));
@@ -2684,7 +3444,9 @@ function runReconciliation(){
   // ==========================================================================
   // PASS 2: CROSS-CATEGORY RECLASSIFICATION DETECTION (Same Currency Only!)
   // ==========================================================================
-  if(cfg.enableReclassPass && useCatPartition && M_COLS.length){
+  const allAcctFams = new Set([...unitsA, ...unitsB].map(u => u.acctFam || 'gen'));
+  const hasMultiFams = allAcctFams.size > 1;
+  if(cfg.enableReclassPass && (useCatPartition || hasMultiFams) && M_COLS.length){
     const curKeys = [...new Set([...unitsA, ...unitsB].map(u => u.curPart))].sort();
     curKeys.forEach(curPart => {
       const remA = unitsA.filter(u => u.curPart === curPart && freeA.has(u) && !Number.isNaN(u.mainAmt) && Math.abs(u.mainAmt) >= zeroTolS);
@@ -2702,7 +3464,7 @@ function runReconciliation(){
         const candidates = new Set(useExact ? (bByAmt.get(a.mainAmt) || []) : getFuzzyB(a));
         if(a.bankAcctNums && bByBank.has(a.bankAcctNums)) bByBank.get(a.bankAcctNums).forEach(b => candidates.add(b));
         candidates.forEach(b => {
-          if(a.partCat === b.partCat || isBlocked([a], [b]) || !allAmtsClose([a], [b])) return;
+          if((a.partCat === b.partCat && (a.acctFam || 'gen') === (b.acctFam || 'gen')) || isBlocked([a], [b]) || !allAmtsClose([a], [b])) return;
           const g = dateGap(a, b); if(g > cfg.maxDays) return;
           const sharedBankNo = a.bankAcctNums && b.bankAcctNums && a.bankAcctNums === b.bankAcctNums;
           const sim = nameSim(a, b, false);
@@ -2714,8 +3476,9 @@ function runReconciliation(){
       cands.sort((x, y) => y.sc - x.sc);
       cands.forEach(({a, b, sim}) => {
         if(!freeA.has(a) || !freeB.has(b)) return;
+        const famLabel = f => ({adv:'سلف',cust:'عهد',cash:'نقد/بنوك',rec:'ذمم مدينة',pay:'موردين/دائن',loan:'قروض',gen:'عام'}[f] || f);
         pushResult(a.cat, curPart, [a], [b], 'reclass', 'كشف إعادة التصنيف عبر الفئات', Math.min(99, Math.round(sim * 100)),
-          [`إعادة تصنيف: من «${a.cat}» في الأول إلى «${b.cat}» في الثاني`]);
+          [`إعادة تصنيف: من «${famLabel(a.acctFam)}» في الأول إلى «${famLabel(b.acctFam)}» في الثاني`]);
       });
     });
   }
@@ -2868,7 +3631,8 @@ function triggerManualStart(){
       console.error('Reconciliation/render error:', err);
       const out = $('out');
       out.classList.remove('hidden');
-      out.innerHTML = `<div class="preview-box" style="border-color:#c0392b"><strong>تعذر إظهار نتيجة المطابقة</strong><div>${esc(err?.message || err)}</div><div>لم تُحذف الملفات. راجع ربط الأعمدة، ثم أعد التشغيل. أرسل هذه الرسالة للدعم إن تكررت.</div></div>`;
+      const detail = err?.stack ? String(err.stack).split('\\n').slice(0,5).join('\\n') : '';
+      out.innerHTML = `<div class="preview-box" style="border-color:#c0392b"><strong>تعذر إظهار نتيجة المطابقة</strong><div>${esc(err?.message || err)}</div><details style="margin-top:8px"><summary>تفاصيل فنية للتشخيص</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px">${esc(detail)}</pre></details><div>لم تُحذف الملفات. احتفظ بها وأرسل التفاصيل الفنية للدعم عند الحاجة.</div></div>`;
     }finally{
       updateStartButtons();
       if($('btnRunMatch')){ $('btnRunMatch').disabled = false; $('btnRunMatch').textContent = '▶ بدء / تحديث المطابقة الآن'; }
@@ -2935,12 +3699,52 @@ function sideTitleWithFile(sideIdx, sep = ' — '){
   const fn = getSideFileLabel(sideIdx);
   return fn ? `${base}${sep}${fn}` : base;
 }
-function rowSourceDisplay(d){
+function getSideFileCount(sideIdx){
+  const active = (P[sideIdx] || []).filter(p => !p.off);
+  return new Set(active.map(p => String(p.fileName || '').trim()).filter(Boolean)).size;
+}
+function rowSourceDisplay(d, sideIdx = null){
+  // In a multi-file side, identify the actual workbook; otherwise preserve the
+  // existing sheet-level source label for single-file comparisons.
+  if(sideIdx !== null && getSideFileCount(sideIdx) > 1){
+    return String(d?.file || '').trim() || String(d?.source || '').trim();
+  }
   const sh = String(d?.sheet || '').trim();
   if(sh) return sh;
   const src = String(d?.source || '');
   if(src.includes(' › ')) return src.split(' › ').slice(1).join(' › ').trim();
   return String(d?.file || src).replace(/\.[^.]+$/, '').trim();
+}
+
+function updateWorkflowStepper(diag){
+  const s1 = $('stepNav1'), s2 = $('stepNav2'), s3 = $('stepNav3');
+  const sub1 = $('stepSub1'), sub2 = $('stepSub2'), sub3 = $('stepSub3');
+  if(!s1 || !s2 || !s3) return;
+  [s1, s2, s3].forEach(el => el.classList.remove('is-active', 'is-done', 'is-error'));
+  const hasBoth = Boolean(F[0] && F[1]);
+  if(!hasBoth){
+    s1.classList.add('is-active');
+    if(sub1) sub1.textContent = (F[0] || F[1]) ? 'تم رفع طرف واحد — أضف الطرف الآخر' : 'ارفع ملفات الطرفين واختر الأعمدة';
+    if(sub2) sub2.textContent = 'بانتظار اكتمال الطرفين';
+    if(sub3) sub3.textContent = 'لم تبدأ المطابقة بعد';
+    return;
+  }
+  const d = diag || getMappingDiagnostics();
+  s1.classList.add('is-done');
+  if(sub1) sub1.textContent = `${F[0].data.length.toLocaleString('en-US')} صف ↔ ${F[1].data.length.toLocaleString('en-US')} صف`;
+  if(d.issues.length > 0){
+    s2.classList.add('is-error');
+    if(sub2) sub2.textContent = `ينقص ${d.issues.length} شرط إلزامي للاعتماد`;
+  }else if(hasRunOnce){
+    s2.classList.add('is-done');
+    if(sub2) sub2.textContent = d.warnings.length ? `معتمد مع ${d.warnings.length} تنبيه` : 'الأعمدة معتمدة وجاهزة ✓';
+    s3.classList.add('is-active');
+    if(sub3) sub3.textContent = 'النتائج جاهزة للمراجعة والتصدير';
+  }else{
+    s2.classList.add('is-active');
+    if(sub2) sub2.textContent = d.warnings.length ? `جاهز مع ${d.warnings.length} تنبيه` : 'الأعمدة معتمدة — اضغط البدء ✓';
+    if(sub3) sub3.textContent = 'اضغط «بدء المطابقة» للتنفيذ';
+  }
 }
 
 function updateStartButtons(){
@@ -2950,15 +3754,22 @@ function updateStartButtons(){
   const d0 = $('drop0')?.querySelector('strong'), d1 = $('drop1')?.querySelector('strong');
   if(d0) d0.textContent = f0Lbl ? `ملفات الطرف الأول — ${f0Lbl}` : 'ملفات الطرف الأول (الأساس / القديم)';
   if(d1) d1.textContent = f1Lbl ? `ملفات الطرف الثاني — ${f1Lbl}` : 'ملفات الطرف الثاني (المقابل / الجديد)';
-  btn.disabled = !ready;
+  const diag = ready ? getMappingDiagnostics() : null;
+  const blocked = ready && diag.issues.length > 0;
+  btn.disabled = !ready || blocked;
+  btn.title = blocked ? 'صحح نقص الأعمدة الإلزامية أولاً' : '';
   btn.textContent = hasRunOnce ? '▶ إعادة تشغيل المطابقة' : '▶ بدء المطابقة الآن';
-  if(ready){
-    hint.innerHTML = `جاهز للمطابقة — ${esc(sideTitleWithFile(0))}: <strong>${F[0].data.length.toLocaleString('en-US')}</strong> صف | ${esc(sideTitleWithFile(1))}: <strong>${F[1].data.length.toLocaleString('en-US')}</strong> صف. راجع الأعمدة والإعدادات أدناه ثم اضغط <strong>بدء المطابقة</strong>.`;
+  if(ready && blocked){
+    hint.innerHTML = `<span class="app-pill err">✕ لا يمكن البدء (${diag.issues.length} نقص إلزامي)</span> <span>${esc(diag.issues[0])}</span>`;
+  }else if(ready){
+    const warnTag = diag.warnings.length ? ` <span class="app-pill warn">⚠ ${diag.warnings.length} تنبيه</span>` : ` <span class="app-pill ok">✓ الأعمدة معتمدة</span>`;
+    hint.innerHTML = `${warnTag} ${esc(sideTitleWithFile(0))}: <strong>${F[0].data.length.toLocaleString('en-US')}</strong> صف | ${esc(sideTitleWithFile(1))}: <strong>${F[1].data.length.toLocaleString('en-US')}</strong> صف.`;
   }else if(F[0] || F[1]){
     hint.textContent = F[0] ? `تم تحميل ${sideTitleWithFile(0)} — ارفع ملفات الطرف الثاني لتفعيل زر بدء المطابقة.` : `تم تحميل ${sideTitleWithFile(1)} — ارفع ملفات الطرف الأول لتفعيل زر بدء المطابقة.`;
   }else{
     hint.textContent = 'ارفع ملفاً واحداً على الأقل في كل طرف لمراجعة الأعمدة ثم اضغط «بدء المطابقة».';
   }
+  updateWorkflowStepper(diag);
 }
 
 function getGuideSheetScopeReason(part){
@@ -2995,6 +3806,153 @@ function getSourceScopeStats(side){
   };
 }
 
+// Direct column mapping from the live merged-file preview. The preview includes only checked sheets.
+const mapperZoomState = {0: 100, 1: 100};
+const mapperFitMode = {0: false, 1: false};
+const INLINE_SEMANTIC_FIELDS = [
+ ['mainCode','رقم الحساب الرئيسي'],['analyticCode','رقم الحساب التحليلي'],
+ ['mainName','اسم الحساب الرئيسي'],['analyticName','اسم الحساب التحليلي'],
+ ['debit','مدين'],['credit','دائن'],['balance','الرصيد / المبلغ'],
+ ['currency','العملة'],['branch','الفرع / الوحدة'],['date','التاريخ'],['reference','المرجع']
+];
+function renderInlineColumnPreview(side){
+ const active=P[side].filter(p=>!p.off);
+ if(!active.length)return '<div class="source-semantic-card">لا توجد ملفات/شيتات محددة للربط.</div>';
+ const files=[...new Set(active.map(p=>p.fileName))];
+ if(!selectedFileName[side]||!files.includes(selectedFileName[side]))selectedFileName[side]=files[0];
+ const fileParts=active.filter(p=>p.fileName===selectedFileName[side]);
+ if(!fileParts.some(p=>p.sourceKey===selectedSourceKey[side]))selectedSourceKey[side]=fileParts[0]?.sourceKey||null;
+ const source=fileParts.find(p=>p.sourceKey===selectedSourceKey[side])||fileParts[0];
+ if(source)selectedSourceKey[side]=source.sourceKey;
+ const mapping=sourceSemanticProfiles[source.sourceKey]||(sourceSemanticProfiles[source.sourceKey]={});
+ const fileOptions=files.map(name=>'<option value="'+esc(name)+'" '+(name===selectedFileName[side]?'selected':'')+'>'+esc(name)+'</option>').join('');
+ const sheetOptions=fileParts.map(p=>'<option value="'+esc(p.sourceKey)+'" '+(p.sourceKey===source.sourceKey?'selected':'')+'>'+esc(p.sheetName||p.fileName)+'</option>').join('');
+ const roleGroupOf = k => {
+  if(!k) return 'none';
+  if(['analyticName','mainName','analyticCode','mainCode','reference'].includes(k)) return 'id';
+  if(['debit','credit','balance'].includes(k)) return 'amt';
+  return 'part';
+ };
+ const colRoles = source.names.map((_, i) => {
+  const assigned = INLINE_SEMANTIC_FIELDS.find(([key]) => String(mapping[key] ?? '') === String(i));
+  return {assigned, grp: roleGroupOf(assigned ? assigned[0] : '')};
+ });
+ const columns=source.names.map((name,i)=>{
+  const {assigned, grp} = colRoles[i];
+  const displayName=assigned?assigned[1]:name;
+  const roleBadge=assigned?'<span class="role-chip-mini '+grp+'">'+esc(assigned[1])+'</span>':'';
+  const sourceName=assigned&&normKey(name)!==normKey(displayName)?'<small class="inline-source-name">الأصل: '+esc(source.names[i])+'</small>':'';
+  const opts='<option value="">— دون ربط —</option>'+INLINE_SEMANTIC_FIELDS.map(([key,label])=>'<option value="'+key+'" '+(assigned&&assigned[0]===key?'selected':'')+'>'+esc(label)+'</option>').join('');
+  return '<th class="role-col-'+grp+'"><div class="inline-map-head">'+roleBadge+'<b>#'+(i+1)+' · '+esc(displayName)+'</b>'+sourceName+'<select data-inline-semantic="'+side+':'+encodeURIComponent(source.sourceKey)+':'+i+'" aria-label="ربط العمود '+esc(displayName)+'">'+opts+'</select></div></th>';
+ }).join('');
+ const rows=source.data.slice(0,8).map(d=>'<tr><td class="preview-meta">'+esc(source.label)+'<br><small>'+esc(source.sheetName||'')+' · صف '+esc(d.n??'')+'</small></td>'+source.names.map((_,i)=>'<td class="role-col-'+colRoles[i].grp+'" title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+'</tr>').join('');
+ const assignedEntries=Object.entries(mapping).filter(([key,value])=>INLINE_SEMANTIC_FIELDS.some(([field])=>field===key)&&value!==''&&value!=null);
+ const count=assignedEntries.length;
+ const usedColumns=new Set(assignedEntries.map(([,value])=>String(value)));
+ const columnUse=new Map();assignedEntries.forEach(([key,value])=>{const k=String(value);if(!columnUse.has(k))columnUse.set(k,[]);columnUse.get(k).push(key);});
+ const duplicateColumns=[...columnUse.entries()].filter(([,keys])=>keys.length>1);
+ const hasKey = k => mapping[k] !== '' && mapping[k] != null;
+ const hasIdentity = hasKey('analyticName') || hasKey('mainName') || hasKey('analyticCode') || hasKey('mainCode') || hasKey('reference');
+ const hasBal = hasKey('balance'), hasDr = hasKey('debit'), hasCr = hasKey('credit');
+ const hasMoney = hasBal || (hasDr && hasCr);
+ const partialDC = !hasBal && (hasDr !== hasCr);
+ const sheetAlerts = [];
+ if(!hasIdentity) sheetAlerts.push('<span class="app-pill err">✕ ينقص عمود هوية (اسم أو رقم حساب)</span>');
+ if(partialDC) sheetAlerts.push('<span class="app-pill err">✕ تم اختيار «'+(hasDr?'مدين':'دائن')+'» دون «'+(hasDr?'دائن':'مدين')+'»</span>');
+ else if(!hasMoney) sheetAlerts.push('<span class="app-pill err">✕ ينقص عمود مالي (مدين + دائن أو رصيد)</span>');
+ if(duplicateColumns.length) sheetAlerts.push('<span class="app-pill err">✕ يوجد عمود مكرر لأكثر من حقل</span>');
+ if(!sheetAlerts.length) sheetAlerts.push('<span class="app-pill ok">✓ أعمدة هذا الشيت معتمدة وجاهزة</span>');
+ const valStrip = '<div class="sheet-val-strip">'+sheetAlerts.join('')+'</div>';
+ const legendHtml = '<div class="role-legend"><span>دليل ألوان الأعمدة:</span><span class="role-dot id">● هوية / اسم / رقم</span><span class="role-dot amt">● مبالغ (مدين / دائن / رصيد)</span><span class="role-dot part">● عزل / عملة / تاريخ</span><span class="role-dot none">○ غير مرتبط</span></div>';
+ const mapStatus='<div class="source-map-status '+(duplicateColumns.length || !hasIdentity || !hasMoney ?'has-warning':'')+'"><span>تم ربط <strong>'+count+'</strong> من '+INLINE_SEMANTIC_FIELDS.length+' حقول</span><span>باستخدام <strong>'+usedColumns.size+'</strong> أعمدة مصدر</span></div>';
+ return '<section class="source-semantic-card inline-column-mapper" data-column-mapper-side="'+side+'" data-fit-mode="'+(mapperFitMode[side]?'1':'0')+'" style="--mapper-zoom:'+(mapperZoomState[side]/100)+'"><div class="source-semantic-head"><strong>تعريف واعتماد أعمدة — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><div class="source-semantic-actions"><span class="pill info">'+count+' حقول مربوطة</span><div class="mapper-zoom-bar" role="group" aria-label="التحكم في حجم عرض الأعمدة"><button type="button" data-zoom-out="'+side+'" title="تصغير الأعمدة">−</button><span class="zoom-val" data-zoom-label="'+side+'">'+mapperZoomState[side]+'%</span><button type="button" data-zoom-in="'+side+'" title="تكبير الأعمدة">+</button><button type="button" class="zoom-fit" data-zoom-fit="'+side+'" title="ملاءمة جميع الأعمدة في الشاشة بدون سحب أفقي">'+(mapperFitMode[side]?'✓ ملاءمة الكل':'ملاءمة الكل')+'</button></div><button type="button" class="column-mapper-expand" data-expand-column-mapper="'+side+'" aria-pressed="false" title="تكبير جدول تعميد الأعمدة">⛶ ملء الشاشة</button></div></div>'+valStrip+mapStatus+legendHtml+'<div class="source-semantic-pickers"><label>الملف <select data-source-file="'+side+'">'+fileOptions+'</select></label><label>الشيت <select data-source-sheet="'+side+'">'+sheetOptions+'</select></label></div><div class="source-semantic-preview" data-zoom-fit-wrap="'+(mapperFitMode[side]?'1':'0')+'"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات؛ الأعمدة الملوّنة فقط هي المعتمدة للمطابقة.</div></section>';
+}
+function applyInlineColumnRole(side,sourceKey,index,key){
+ const source=P[side].find(p=>p.sourceKey===sourceKey&&!p.off);
+ if(!source)return;
+ const columnIndex=Number(index);
+ if(!Number.isInteger(columnIndex)||columnIndex<0||columnIndex>=source.names.length)return;
+ if(key!==''&&!INLINE_SEMANTIC_FIELDS.some(([field])=>field===key))return;
+ const profile=sourceSemanticProfiles[sourceKey]||(sourceSemanticProfiles[sourceKey]={});
+ Object.keys(profile).forEach(role=>{if(role!==key&&Number(profile[role])===columnIndex)delete profile[role];});
+ if(key==='')Object.keys(profile).forEach(role=>{if(Number(profile[role])===columnIndex)delete profile[role];});
+ else profile[key]=String(columnIndex);
+ inlineColumnMappingTouched[side]=true;
+ rebuildSides();
+}
+
+function setColumnMapperExpanded(side, expanded){
+  document.querySelectorAll('.inline-column-mapper.rc-column-mapper-expanded').forEach(card=>{
+    card.classList.remove('rc-column-mapper-expanded');
+    const oldButton=card.querySelector('[data-expand-column-mapper]');
+    if(oldButton){oldButton.setAttribute('aria-pressed','false');oldButton.textContent='⛶ ملء الشاشة';}
+  });
+  if(expanded){
+    const card=document.querySelector('.inline-column-mapper[data-column-mapper-side="'+side+'"]');
+    if(!card)return;
+    card.classList.add('rc-column-mapper-expanded');
+    const button=card.querySelector('[data-expand-column-mapper]');
+    if(button){button.setAttribute('aria-pressed','true');button.textContent='✕ إنهاء ملء الشاشة';}
+    expandedColumnMapperSide=Number(side);
+    document.body.classList.add('rc-column-mapper-modal-open');
+  }else{
+    expandedColumnMapperSide=null;
+    document.body.classList.remove('rc-column-mapper-modal-open');
+  }
+}
+function bindColumnMapperFullscreen(){
+  document.querySelectorAll('[data-expand-column-mapper]').forEach(button=>{
+    button.onclick=()=>{
+      const side=Number(button.dataset.expandColumnMapper);
+      const card=button.closest('.inline-column-mapper');
+      setColumnMapperExpanded(side,!card?.classList.contains('rc-column-mapper-expanded'));
+    };
+  });
+  // A column change rebuilds the preview DOM; restore the expanded side afterwards.
+  const applyZoomUI = side => {
+    const card = document.querySelector('.inline-column-mapper[data-column-mapper-side="'+side+'"]');
+    if(!card) return;
+    card.style.setProperty('--mapper-zoom', String(mapperZoomState[side] / 100));
+    card.dataset.fitMode = mapperFitMode[side] ? '1' : '0';
+    const prev = card.querySelector('.source-semantic-preview');
+    if(prev) prev.dataset.zoomFitWrap = mapperFitMode[side] ? '1' : '0';
+    const lbl = card.querySelector('[data-zoom-label="'+side+'"]');
+    if(lbl) lbl.textContent = mapperZoomState[side] + '%';
+    const fitBtn = card.querySelector('button[data-zoom-fit="'+side+'"]');
+    if(fitBtn) fitBtn.textContent = mapperFitMode[side] ? '✓ ملاءمة الكل' : 'ملاءمة الكل';
+  };
+  document.querySelectorAll('[data-zoom-in]').forEach(btn => {
+    btn.onclick = () => {
+      const side = Number(btn.dataset.zoomIn);
+      mapperFitMode[side] = false;
+      mapperZoomState[side] = Math.min(130, mapperZoomState[side] + 10);
+      applyZoomUI(side);
+    };
+  });
+  document.querySelectorAll('[data-zoom-out]').forEach(btn => {
+    btn.onclick = () => {
+      const side = Number(btn.dataset.zoomOut);
+      mapperZoomState[side] = Math.max(55, mapperZoomState[side] - 10);
+      applyZoomUI(side);
+    };
+  });
+  document.querySelectorAll('button[data-zoom-fit]').forEach(btn => {
+    btn.onclick = () => {
+      const side = Number(btn.dataset.zoomFit);
+      mapperFitMode[side] = !mapperFitMode[side];
+      if(mapperFitMode[side]) mapperZoomState[side] = 80;
+      else mapperZoomState[side] = 100;
+      applyZoomUI(side);
+    };
+  });
+  applyZoomUI(0); applyZoomUI(1);
+  document.body.classList.remove('rc-column-mapper-modal-open');
+  if(expandedColumnMapperSide!==null){
+    const card=document.querySelector('.inline-column-mapper[data-column-mapper-side="'+expandedColumnMapperSide+'"]');
+    if(card)setColumnMapperExpanded(expandedColumnMapperSide,true);
+    else expandedColumnMapperSide=null;
+  }
+}
 function renderPreFlight(){
   [0, 1].forEach(side => {
     const box = $('i' + side);
@@ -3021,6 +3979,8 @@ function renderPreFlight(){
         ${p.scopeReason ? `<div class="meta" style="width:100%;color:var(--muted)">${esc(p.scopeReason)}</div>` : ''}
         <label class="meta">صف العناوين: <input type="number" min="1" max="50" value="${p.headerRow}" data-sh-hdr="${side}:${idx}"></label>
       </div>`).join('');
+    const inlineColumnPreview = renderInlineColumnPreview(side);
+
 
     // Live preview of detected Master vs Analytical & Semantic Categories before starting!
     let prevHtml = '';
@@ -3042,9 +4002,32 @@ function renderPreFlight(){
     }
     const guessHtml = F[side]?.guessed?.length
       ? `<div class="sheet-item"><span class="pill warn">دمج أعمدة بالتخمين:</span> ${F[side].guessed.map(esc).join(' • ')}</div>` : '';
-    box.innerHTML = scopeSummary + html + guessHtml + prevHtml;
+    box.innerHTML = scopeSummary + html + inlineColumnPreview + guessHtml + prevHtml;
   });
 
+  bindColumnMapperFullscreen();
+  document.querySelectorAll('[data-inline-semantic]').forEach(el=>{
+    el.onchange=()=>{
+      const [side,encodedSourceKey,index]=el.dataset.inlineSemantic.split(':');
+      applyInlineColumnRole(Number(side),decodeURIComponent(encodedSourceKey),Number(index),el.value);
+    };
+  });
+  document.querySelectorAll('[data-source-file]').forEach(el=>{
+    el.onchange=()=>{
+      const side=Number(el.dataset.sourceFile);
+      selectedFileName[side]=el.value;
+      const next=P[side].find(p=>!p.off&&p.fileName===el.value);
+      selectedSourceKey[side]=next?.sourceKey||null;
+      renderPreFlight();
+    };
+  });
+  document.querySelectorAll('[data-source-sheet]').forEach(el=>{
+    el.onchange=()=>{
+      const side=Number(el.dataset.sourceSheet);
+      selectedSourceKey[side]=el.value;
+      renderPreFlight();
+    };
+  });
   document.querySelectorAll('[data-sh-toggle]').forEach(el => {
     el.onchange = () => {
       const [s, j] = el.dataset.shToggle.split(':').map(Number);
@@ -3216,6 +4199,20 @@ async function protectWorkbookFormulas(wb, wsDash, password){
       ['C5', 'E5', 'G5'].forEach(addr => {
         ws.getCell(addr).protection = {locked: false, hidden: false};
       });
+    } else if(ws.autoFilter && ['الخلاصة', 'الفوارق', 'الطرف الأول', 'الطرف الثاني'].includes(ws.name)){
+      // السماح الفعلي بالفرز والتصفية التلقائية في إكسل على صفوف البيانات (مع بقاء الترويسة والمعادلات محمية)
+      const headerRow = ws.name === 'الخلاصة' ? 2 : (ws.name === 'الفوارق' ? 2 : 1);
+      ws.eachRow({includeEmpty: false}, (row, rNum) => {
+        if(rNum <= headerRow) return;
+        let hasFormula = false;
+        row.eachCell({includeEmpty: true}, cell => {
+          if(cell.value && typeof cell.value === 'object' && cell.value.formula) hasFormula = true;
+        });
+        if(hasFormula) return; // لا تُفتح صفوف الإجماليات التي تحتوي معادلات
+        row.eachCell({includeEmpty: true}, cell => {
+          cell.protection = {locked: false, hidden: false};
+        });
+      });
     }
     try{
       await ws.protect(pwd, sheetOpts);
@@ -3233,7 +4230,7 @@ function renderChecks(){
   const known = new Set(['SAR','USD','YER','AED','OMR','USD-OLD', ...Object.values(CURRENCY_MAP)]);
   const table = (title, head, rows) => rows.length ? `<details><summary><span class="pill warn">${rows.length}</span> ${title}</summary>
     <div style="overflow:auto;max-height:260px"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.slice(0, 200).map(r => `<tr>${r.map(v => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('')}</table></div>${rows.length > 200 ? '<div>يظهر أول 200 سطر فقط.</div>' : ''}</details>` : '';
-  box.innerHTML = '<strong>فحص قبل المطابقة</strong>' + [0, 1].map(s => {
+  box.innerHTML = '<details><summary>فحص سريع قبل المطابقة (اضغط للتفاصيل — ' + F[0].data.length.toLocaleString('en-US') + ' ↔ ' + F[1].data.length.toLocaleString('en-US') + ' صف)</summary><div style="margin-top:8px">' + [0, 1].map(s => {
     const k = s ? 'b' : 'a', data = F[s].data;
     const cur = d => curP ? (normCurrency(d.r[curP[k]]) || 'بدون') : 'الكل';
     const amt = d => isBlankOrDash(d.r[amtP[k]]) ? 0 : parseMoney(d.r[amtP[k]]);
@@ -3254,7 +4251,7 @@ function renderChecks(){
       + table('أخذنا الاسم من عمود «اسم الحساب»', [...h, 'الاسم'], filled);
     const extra = typeChecks(s, data, cur, amt);
     return extra + `<div style="margin-top:8px"><strong>${esc(sideTitleWithFile(s))}</strong> (${data.length} سطر)${body || ' <span class="pill ok">لا ملاحظات</span>'}</div>`;
-  }).join('');
+  }).join('') + '</div></details>';
 }
 
 function syncCfgFromDOM(){
@@ -3305,8 +4302,62 @@ function getMappingDiagnostics(){
       else seen[side].set(colIndex, idx + 1);
     });
   });
+  // Strict per-side required column approval rules (Identity + Financial + Balanced Debit/Credit)
+  const sm0 = semanticColumnMap[0] || {}, sm1 = semanticColumnMap[1] || {};
+  const hasF = (m, k) => m[k] !== '' && m[k] != null;
+  const sideChecks = [0, 1].map(side => {
+    const m = side === 0 ? sm0 : sm1;
+    const sLbl = side === 0 ? 'الطرف الأول' : 'الطرف الثاني';
+    const hasId = hasF(m, 'analyticName') || hasF(m, 'mainName') || hasF(m, 'analyticCode') || hasF(m, 'mainCode') || hasF(m, 'reference');
+    const hasBal = hasF(m, 'balance'), hasDr = hasF(m, 'debit'), hasCr = hasF(m, 'credit');
+    const hasAmt = hasBal || (hasDr && hasCr);
+    const partialDC = !hasBal && (hasDr !== hasCr);
+    if(!hasId) issues.push(`${sLbl}: ينقص عمود هوية (اسم حساب تحليلي أو رئيسي أو رقم حساب).`);
+    if(partialDC) issues.push(`${sLbl}: تم تحديد عمود «${hasDr ? 'مدين' : 'دائن'}» بدون عمود «${hasDr ? 'دائن' : 'مدين'}» (اربط الاثنين معاً أو اختر عمود «الرصيد / المبلغ»).`);
+    else if(!hasAmt) issues.push(`${sLbl}: ينقص عمود مالي (اختر «مدين + دائن» معاً أو عمود «الرصيد / المبلغ»).`);
+    return {hasId, hasAmt};
+  });
+  // Enforce symmetric semantic column selections (if chosen on one side, counterpart should be paired)
+  const symmetricKeys = [
+    ['analyticName', 'اسم الحساب التحليلي'], ['mainName', 'اسم الحساب الرئيسي'],
+    ['debit', 'مدين'], ['credit', 'دائن'], ['balance', 'الرصيد / المبلغ'],
+    ['currency', 'العملة'], ['branch', 'الفرع / الوحدة'], ['date', 'التاريخ']
+  ];
+  let symMismatchCount = 0;
+  symmetricKeys.forEach(([k, lbl]) => {
+    const has0 = hasF(sm0, k);
+    const has1 = hasF(sm1, k);
+    if(has0 !== has1){
+      symMismatchCount++;
+      warnings.push(`الحقل «${lbl}» محدد في ${has0 ? 'الطرف الأول' : 'الطرف الثاني'} فقط دون نظيره في الطرف الآخر؛ يفضّل ربطه في الطرفين معاً لتناظر المطابقة.`);
+    }
+  });
+  // Type compatibility & partition overlap checks for every paired column
+  pairs.forEach((p, idx) => {
+    const cA = F[0]?.cols.find(c => c.i === Number(p.a));
+    const cB = F[1]?.cols.find(c => c.i === Number(p.b));
+    if(!cA || !cB) return;
+    if(p.role === 'amount'){
+      const numA = cA.type === 'num' || cA.isDcNet;
+      const numB = cB.type === 'num' || cB.isDcNet;
+      if(!numA || !numB){
+        issues.push(`الربط ${idx + 1} (المبلغ): يجب أن يكون العمود رقمياً في كلا الطرفين («${cA.name}» [${cA.type}] مقابل «${cB.name}» [${cB.type}]).`);
+      }
+    }else if(p.role === 'partition'){
+      const normP = (col, v) => col.type === 'currency' ? (normCurrency(v) || '') : String(v ?? '').trim();
+      const setA = new Set((F[0]?.data || []).map(d => normP(cA, d.r[cA.i])).filter(Boolean));
+      const setB = new Set((F[1]?.data || []).map(d => normP(cB, d.r[cB.i])).filter(Boolean));
+      if(setA.size > 0 && setB.size > 0){
+        let common = 0;
+        setA.forEach(v => { if(setB.has(v)) common++; });
+        if(common === 0){
+          warnings.push(`عمود العزل «${cA.name}» مقابل «${cB.name}» لا يحتوي على أي قيم مشتركة بين الطرفين — ستفشل المطابقة ما لم توحّد القيم أو تغيّر دوره إلى «للعرض».`);
+        }
+      }
+    }
+  });
   const active = role => pairs.filter(p => p.role === role);
-  if(!active('amount').length) warnings.push('لم يتم ربط عمود مبلغ؛ قد لا تكون مقارنة الأرصدة ممكنة كما تتوقع.');
+  if(!active('amount').length) issues.push('يجب ربط عمود مبلغ أو (مدين + دائن) في كلا الطرفين لمقارنة الأرصدة.');
   if(!active('key').length && !active('name').length) issues.push('يجب ربط مفتاح أو اسم واحد على الأقل لتحديد الحسابات بين الطرفين.');
   if(!active('partition').length) warnings.push('لا يوجد عمود عزل (مثل العملة أو الفرع). تأكد أن الملفين لا يحتويان عملات أو وحدات مختلطة.');
   const rows = pairs.map((p, i) => {
@@ -3314,7 +4365,13 @@ function getMappingDiagnostics(){
     const b = F[1]?.cols.find(c => c.i === p.b)?.name ?? 'غير محدد';
     return `<tr><td>${i+1}</td><td>${esc(roleLabels[p.role] || p.role)}</td><td>${esc(a)}</td><td>${esc(b)}</td></tr>`;
   }).join('');
-  return {issues, warnings, html:`
+  const approvalMeta = {
+    idOk: sideChecks[0].hasId && sideChecks[1].hasId,
+    amtOk: sideChecks[0].hasAmt && sideChecks[1].hasAmt && active('amount').length > 0,
+    symOk: symMismatchCount === 0,
+    symMismatchCount
+  };
+  return {issues, warnings, approvalMeta, html:`
     <div class="preview-box" style="margin-top:10px">
       <strong>فحص ربط الأعمدة قبل المطابقة</strong>
       <div style="margin:6px 0">${issues.length ? `<span class="pill warn">${issues.length} مشكلة تمنع التشغيل</span>` : '<span class="pill ok">لا توجد أخطاء بنيوية</span>'}
@@ -3332,11 +4389,28 @@ function renderMappingDiagnostics(){
   if(!host || !F[0] || !F[1]) return;
   const d = getMappingDiagnostics();
   host.innerHTML = d.html;
+  const appBar = $('colApprovalBar');
+  if(appBar && d.approvalMeta){
+    const m = d.approvalMeta;
+    const cls = d.issues.length ? 'is-err' : (d.warnings.length ? 'is-warn' : 'is-ok');
+    appBar.className = 'col-approval-bar ' + cls;
+    appBar.innerHTML = `
+      <div class="col-approval-pills">
+        <strong style="font-size:.84rem;color:var(--ink)">حالة اعتماد الأعمدة:</strong>
+        <span class="app-pill ${m.idOk ? 'ok' : 'err'}">${m.idOk ? '✓' : '✕'} الهوية (الاسم/الرقم)</span>
+        <span class="app-pill ${m.amtOk ? 'ok' : 'err'}">${m.amtOk ? '✓' : '✕'} الأرصدة والمبالغ</span>
+        <span class="app-pill ${m.symOk ? 'ok' : 'warn'}">${m.symOk ? '✓ متناظر بين الطرفين' : '⚠ ' + m.symMismatchCount + ' حقل غير متناظر'}</span>
+      </div>
+      <span style="font-size:.8rem;font-weight:700;color:${d.issues.length ? '#dc2626' : (d.warnings.length ? '#b45309' : '#059669')}">
+        ${d.issues.length ? 'يوجد ' + d.issues.length + ' نقص إلزامي يمنع بدء المطابقة' : (d.warnings.length ? 'جاهز للمطابقة مع ' + d.warnings.length + ' تنبيه' : 'معتمد وجاهز للتنفيذ ✓')}
+      </span>`;
+  }
   const run = $('btnRunMatch');
   if(run){
     run.disabled = d.issues.length > 0;
-    run.title = d.issues.length ? 'صحح أخطاء ربط الأعمدة أولاً' : '';
+    run.title = d.issues.length ? 'صحح نقص الأعمدة الإلزامية أولاً' : '';
   }
+  updateStartButtons();
 }
 
 function renderMapping(){
@@ -3346,6 +4420,28 @@ function renderMapping(){
 
   const opts = (s, curIdx) => F[s].cols.map(c =>
     `<option value="${c.i}" ${c.i === curIdx ? 'selected' : ''}>${esc(c.name)} [${c.type}${c.type === 'id' && c.avgLen ? ', طول:' + Math.round(c.avgLen) : ''}]</option>`).join('');
+  if(!semanticColumnMap[0]) semanticColumnMap[0] = guessSemanticColumnMap(0);
+  if(!semanticColumnMap[1]) semanticColumnMap[1] = guessSemanticColumnMap(1);
+  const semanticOptions = (side, selected) => '<option value="">— غير محدد —</option>' + F[side].cols.map(c => '<option value="' + c.i + '" ' + (String(selected) === String(c.i) ? 'selected' : '') + '>' + esc(c.name) + ' [' + c.type + ']</option>').join('');
+
+  const semanticPreview = side => {
+    const data=F[side].data.slice(0,15), extra=getSemanticDisplayColumns(side);
+    const headers=F[side].names.map((name,i)=>'<th data-preview-side="'+side+'" data-preview-col="'+i+'"><small>#'+(i+1)+'</small><br>'+esc(name)+'</th>').join('')+
+      extra.map(x=>'<th class="semantic-derived-head"><small>مُعرّف</small><br>'+esc(x.label)+'</th>').join('');
+    const rows=data.map(d=>'<tr><td class="preview-meta">'+esc(d.source||d.file||'')+'<br><small>صف '+esc(d.line??d.n??'')+'</small></td>'+
+      F[side].names.map((_,i)=>'<td data-preview-side="'+side+'" data-preview-col="'+i+'" title="'+esc(showVal(d.r[i]??''))+'">'+esc(showVal(d.r[i]??''))+'</td>').join('')+
+      extra.map(x=>'<td class="semantic-derived-cell" title="'+esc(showVal(d.r[x.index]??''))+'">'+esc(showVal(d.r[x.index]??''))+'</td>').join('')+'</tr>').join('');
+    return '<div class="semantic-preview-note"><span class="dot"></span> معاينة المصدر كما هو، ثم الأعمدة الدلالية المعرّفة في نهاية العرض دون تغيير ترتيب الأصل.</div>'+
+      '<div class="semantic-preview-wrap"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / رقم الصف</th>'+headers+'</tr></thead><tbody>'+
+      (rows||'<tr><td colspan="'+(F[side].names.length+extra.length+1)+'">لا توجد صفوف للمعاينة</td></tr>')+'</tbody></table></div>';
+  };
+  const syncSemanticPreview = side => {
+    const map = semanticColumnMap[side] || {};
+    const selected = new Set(Object.values(map).filter(v => v !== '' && v != null).map(Number));
+    box.querySelectorAll('[data-preview-side="' + side + '"][data-preview-col]').forEach(cell => {
+      cell.classList.toggle('preview-selected', selected.has(Number(cell.dataset.previewCol)));
+    });
+  };
   const roles = [
     ['partition', 'عزل إلزامي (عملة / فرع / وحدة)'],
     ['key', 'مفتاح / مرجع (يدعم المركب)'],
@@ -3355,36 +4451,59 @@ function renderMapping(){
     ['info', 'للعرض فقط']
   ];
 
+  const PROFILE_KEY = 'rc_mapping_profiles_v1';
+  const loadProfiles = () => {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') || {}; } catch { return {}; }
+  };
+  const saveProfiles = obj => {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(obj)); } catch {}
+  };
+  const savedProfiles = loadProfiles();
+  const profileNames = Object.keys(savedProfiles);
+
+  const pairColorClass = r => r === 'amount' ? 'amt' : ((r === 'name' || r === 'key') ? 'id' : 'part');
   box.innerHTML = `
-    <h2><span class="step-badge">2</span> مراجعة الأعمدة، تصنيف الحسابات، وقواعد المحرك</h2>
-    <div class="row">
-      <label>وضع المطابقة:
-        <select id="cfgMode">
-          <option value="balances" ${cfg.mode === 'balances' ? 'selected' : ''}>وضع الأرصدة (تجميع مسبق لكل كيان داخل فئته وعملته)</option>
-          <option value="transactions" ${cfg.mode === 'transactions' ? 'selected' : ''}>وضع الحركات (صف مقابل صف + تجميع دفعات)</option>
-        </select>
-      </label>
-      <label>منطق الإشارة:
-        <select id="cfgSign">
-          <option value="same" ${cfg.signMode === 'same' ? 'selected' : ''}>نفس الإشارة (A = B)</option>
-          <option value="opposite" ${cfg.signMode === 'opposite' ? 'selected' : ''}>إشارة معكوسة (A = -B للبنوك والدفاتر المتقابلة)</option>
-          <option value="abs" ${cfg.signMode === 'abs' ? 'selected' : ''}>تجاهل الإشارة (|A| = |B|)</option>
-        </select>
-      </label>
-      <button class="start-btn" id="btnRunMatch" style="padding:7px 18px;font-size:.94rem">▶ بدء / تحديث المطابقة الآن</button>
+    <h2><span class="step-badge">2</span> اعتماد الأعمدة ومراجعة قواعد المحرك</h2>
+    <div id="colApprovalBar" class="col-approval-bar"></div>
+    <div class="rc-step2-toolbar">
+      <div class="rc-step2-controls">
+        <label>وضع المطابقة:
+          <select id="cfgMode">
+            <option value="balances" ${cfg.mode === 'balances' ? 'selected' : ''}>وضع الأرصدة (تجميع مسبق لكل كيان داخل عملته)</option>
+            <option value="transactions" ${cfg.mode === 'transactions' ? 'selected' : ''}>وضع الحركات (صف مقابل صف + تجميع دفعات)</option>
+          </select>
+        </label>
+        <label>منطق الإشارة:
+          <select id="cfgSign">
+            <option value="same" ${cfg.signMode === 'same' ? 'selected' : ''}>نفس الإشارة (A = B)</option>
+            <option value="opposite" ${cfg.signMode === 'opposite' ? 'selected' : ''}>إشارة معكوسة (A = -B)</option>
+            <option value="abs" ${cfg.signMode === 'abs' ? 'selected' : ''}>تجاهل الإشارة (|A| = |B|)</option>
+          </select>
+        </label>
+      </div>
+      <button class="start-btn" id="btnRunMatch" style="padding:9px 22px;font-size:.95rem">▶ بدء / تحديث المطابقة الآن</button>
+    </div>
+    <div class="rc-filter-panel" style="margin:0 0 12px;padding:9px 14px">
+      <div class="row" style="margin:0;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="row" style="margin:0;gap:8px;align-items:center">
+          <strong style="font-size:.82rem;color:var(--ink-soft)">قوالب الربط المحفوظة:</strong>
+          <select id="selMapProfile" style="min-width:190px">
+            <option value="">— اختر قالباً محفوظاً —</option>
+            ${profileNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+          </select>
+          <button class="sm" id="btnLoadProfile" ${profileNames.length ? '' : 'disabled'}>تطبيق القالب</button>
+          <button class="sm danger" id="btnDelProfile" ${profileNames.length ? '' : 'disabled'}>حذف</button>
+        </div>
+        <button class="sm primary" id="btnSaveProfile">حفظ الربط الحالي كقالب</button>
+      </div>
     </div>
 
     <details open>
-      <summary>ربط الأعمدة بين الطرفين (${pairs.length} أزواج)</summary>
-      ${pairs.map((p, idx) => `
-        <div class="row" data-pidx="${idx}">
-          <select data-pk="role">${roles.map(([k, t]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          <select data-pk="a">${opts(0, p.a)}</select>
-          <span>⇄</span>
-          <select data-pk="b">${opts(1, p.b)}</select>
-          <button class="sm danger" data-pdel="${idx}">حذف</button>
-        </div>`).join('')}
-      <div class="row"><button class="sm" id="btnAddPair">+ إضافة زوج أعمدة</button></div>
+      <summary>ملخص الأعمدة المعتمدة للمطابقة (${pairs.length} روابط متناظرة)</summary>
+      <div class="meta">يتم اختيار الأعمدة وتلوينها مباشرة من جداول المعاينة في الخطوة 1؛ يعرض هذا الجدول الأعمدة المتقابلة التي ستدخل المحرك.</div>
+      <div style="overflow:auto"><table class="semantic-preview"><thead><tr><th>نوع الربط</th><th>عمود الطرف الأول</th><th>عمود الطرف الثاني</th></tr></thead><tbody>
+      ${pairs.map(p=>{const cc=pairColorClass(p.role);return '<tr><td><span class="role-dot '+cc+'">'+esc(p.semanticLabel||p.role)+'</span></td><td class="role-col-'+cc+'">'+esc(F[0]?.names[p.a]??'—')+'</td><td class="role-col-'+cc+'">'+esc(F[1]?.names[p.b]??'—')+'</td></tr>';}).join('')||'<tr><td colspan="3">حدد الأعمدة من معاينة الملف في الخطوة 1.</td></tr>'}
+      </tbody></table></div>
     </details>
     <div id="mappingDiagnostics"></div>
 
@@ -3399,7 +4518,7 @@ function renderMapping(){
         <label>الحد الأدنى لطول رقم الحساب الرئيسي (خانة): <input type="number" id="cfgMasterLen" min="4" max="20" value="${cfg.masterCodeMinLen}"></label>
       </div>
       <div class="rule-grid">
-        <label><input type="checkbox" id="rAutoCat" ${cfg.enableAutoCategory ? 'checked' : ''}> عزل تلقائي حسب نوع الحساب المستنتج (الفئة)</label>
+        <label><input type="checkbox" id="rAutoCat" ${cfg.enableAutoCategory ? 'checked' : ''}> عزل تلقائي حسب نوع الحساب المستنتج (الفئة — اختياري، معطّل افتراضياً)</label>
         <label><input type="checkbox" id="rCtrlDedup" ${cfg.enableControlDedup ? 'checked' : ''}> استبعاد الحسابات الرقابية عند التطابق المؤكد فقط</label>
         <label><input type="checkbox" id="rKeyGuard" ${cfg.enableKeySafetyGuard ? 'checked' : ''}> فحص صلاحية الأرقام (منع تصادم أرقام بين نظامين)</label>
         <label><input type="checkbox" id="rReclass" ${cfg.enableReclassPass ? 'checked' : ''}> الجولة 2: كشف إعادة التصنيف عبر الفئات</label>
@@ -3433,20 +4552,62 @@ function renderMapping(){
       </div>
     </details>`;
 
-  box.querySelectorAll('[data-pk]').forEach(sel => {
-    sel.onchange = () => {
-      const idx = +sel.parentElement.dataset.pidx;
-      const k = sel.dataset.pk;
-      pairs[idx][k] = k === 'role' ? sel.value : +sel.value;
-      markStale();
-      renderMappingDiagnostics();
+  $('btnSaveProfile').onclick = () => {
+    const name = prompt('أدخل اسماً لقالب الربط (مثلاً: مطابقة سلف الموظفين الشهرية):');
+    if(!name || !name.trim()) return;
+    const keyName = name.trim();
+    const mapByHeader = side => {
+      const m = semanticColumnMap[side] || {}, out = {};
+      Object.entries(m).forEach(([k, idx]) => {
+        if(idx !== '' && idx != null && F[side]?.names?.[Number(idx)] != null){
+          out[k] = F[side].names[Number(idx)];
+        }
+      });
+      return out;
     };
-  });
-  box.querySelectorAll('[data-pdel]').forEach(btn => {
-    btn.onclick = () => { pairs.splice(+btn.dataset.pdel, 1); renderMapping(); markStale(); };
-  });
-  $('btnAddPair').onclick = () => { pairs.push({role: 'info', a: 0, b: 0}); renderMapping(); markStale(); };
+    const all = loadProfiles();
+    all[keyName] = {
+      side0: mapByHeader(0),
+      side1: mapByHeader(1),
+      cfg: {
+        mode: cfg.mode, signMode: cfg.signMode, absTol: cfg.absTol, pctTol: cfg.pctTol,
+        zeroTol: cfg.zeroTol, enableAutoCategory: cfg.enableAutoCategory,
+        enableGrouping: cfg.enableGrouping, enableWrongAmt: cfg.enableWrongAmt
+      }
+    };
+    saveProfiles(all);
+    renderMapping();
+  };
+  $('btnLoadProfile').onclick = () => {
+    const keyName = $('selMapProfile').value;
+    if(!keyName) return;
+    const prof = loadProfiles()[keyName];
+    if(!prof) return;
+    const applyByHeader = (side, hMap) => {
+      if(!hMap || !F[side]) return;
+      const next = {};
+      Object.entries(hMap).forEach(([k, headerName]) => {
+        const idx = F[side].names.findIndex(n => String(n).trim() === String(headerName).trim());
+        if(idx >= 0) next[k] = idx;
+      });
+      semanticColumnMap[side] = {...guessSemanticColumnMap(side), ...next};
+    };
+    applyByHeader(0, prof.side0);
+    applyByHeader(1, prof.side1);
+    if(prof.cfg) Object.assign(cfg, prof.cfg);
+    applySemanticColumnMapping({render: true});
+    if(typeof renderFiles === 'function') renderFiles();
+  };
+  $('btnDelProfile').onclick = () => {
+    const keyName = $('selMapProfile').value;
+    if(!keyName) return;
+    const all = loadProfiles();
+    delete all[keyName];
+    saveProfiles(all);
+    renderMapping();
+  };
   box.querySelectorAll('input,select,textarea').forEach(el => {
+    if(el.id === 'selMapProfile') return;
     el.addEventListener('change', () => { syncCfgFromDOM(); markStale(); });
   });
   $('btnRunMatch').onclick = triggerManualStart;
@@ -3517,18 +4678,44 @@ function renderOutput(){
   const M_COLS = pairs.filter(p => p.role === 'amount');
   const INFO_COLS = pairs.filter(p => p.role === 'info');
 
+  // Use the exact same selected-column projection in the browser results and Excel export.
+  const visibleSemanticCols = s => getSemanticDisplayColumns(s);
+  const SEM_NUM_KEYS = new Set(['debit', 'credit', 'balance']);
+  const semColWidth = col => {
+    if(!col) return 120;
+    if(col.key === 'currency' || col.key === 'date') return 92;
+    if(col.key === 'mainCode' || col.key === 'analyticCode' || col.key === 'reference') return 122;
+    if(SEM_NUM_KEYS.has(col.key)) return 128;
+    if(col.key === 'mainName' || col.key === 'analyticName' || col.key === 'branch') return 195;
+    return 145;
+  };
   const sideText = (rows, s) => {
     const keys = K_COLS.map(p => [...new Set(rows.map(d => showVal(d.r[p[s ? 'b' : 'a']])).filter(Boolean))].join(' + ')).filter(Boolean).join(' | ');
     const names = (N_COLS.length ? N_COLS : INFO_COLS.slice(0, 1))
       .map(p => [...new Set(rows.map(d => String(d.r[p[s ? 'b' : 'a']] ?? '').trim()).filter(Boolean))].join(' + ')).filter(Boolean).join(' — ');
     const srcs = [...new Set(rows.map(rowSourceDisplay).filter(Boolean))].join(' + ');
     const lines = rows.length <= 3 ? rows.map(d => d.line).join(',') : `${rows.length} سطر`;
-    return {keys, names: names || srcs, srcs, lines};
+    const mapped = visibleSemanticCols(s).map(col => {
+      const isNum = SEM_NUM_KEYS.has(col.key);
+      if(isNum){
+        const scaledNums = rows.map(d => parseMoney(d.r[col.index])).filter(v => v !== null && Number.isFinite(v));
+        if(scaledNums.length){
+          const totalScaled = scaledNums.reduce((acc, v) => acc + v, 0);
+          return {...col, isNum: true, value: fmtNum(fromScaled(totalScaled))};
+        }
+      }
+      return {
+        ...col,
+        isNum,
+        value:[...new Set(rows.map(d=>String(d.r[col.index]??'').trim()).filter(Boolean))].join(' + ')
+      };
+    });
+    return {keys, names: names || srcs, srcs, lines, mapped};
   };
   const amtSum = (rows, s, idx) => sumRowAmounts(rows, s, M_COLS[idx][s ? 'b' : 'a']);
 
   const barMax = Math.max(1, ...Object.keys(STATUS_META).map(cnt));
-  const barColors = {exact:'#217a4b',alias:'#1d4799',grouped:'#4e7ad1',reclass:'#0f766e',diff:'#d49a00',onlyA:'#d96b27',onlyB:'#c0392b',zero:'#7c838e'};
+  const barColors = {exact:'#059669',alias:'#0284c7',grouped:'#4f46e5',reclass:'#0d9488',diff:'#d97706',onlyA:'#ea580c',onlyB:'#dc2626',zero:'#64748b'};
   const skippedAll = [...F[0].skipped, ...F[1].skipped];
 
   out.innerHTML = `
@@ -3537,7 +4724,13 @@ function renderOutput(){
       <button class="primary sm" id="btnStaleRerun">▶ تحديث المطابقة الآن</button>
     </div>
 
-    <h2><span class="step-badge">3</span> لوحة المؤشرات ونتائج المطابقة الشاملة</h2>
+    <div class="rc-results-head">
+      <h2><span class="step-badge">3</span> لوحة المؤشرات ونتائج المطابقة الشاملة</h2>
+      <div class="rc-results-export">
+        <button class="primary" id="btnExportExcel">⬇ تنزيل تقرير Excel الشامل</button>
+        <button id="btnExportCsv">تصدير CSV</button>
+      </div>
+    </div>
 
     ${keySafetyWarnings.length ? `<div class="preview-box" style="margin-bottom:10px;border-color:#d49a00">
       <strong>تنبيهات فحص البيانات:</strong><br>${keySafetyWarnings.map(w => `• ${esc(w)}`).join('<br>')}
@@ -3557,7 +4750,7 @@ function renderOutput(){
       <div class="kpi k-zero"><span>رصيد صفري / فحوص رقابية (مستبعد / مُبقى)</span><b>${cnt('zero')} / ${excludedControls} / ${retainedControls}</b></div>
     </div>
 
-    <div class="grid-2">
+    <div class="rc-bars-wrap">
       <div>
         <h3>توزيع الحالات الثماني</h3>
         <div class="bars">
@@ -3569,6 +4762,8 @@ function renderOutput(){
             </div>`).join('')}
         </div>
       </div>
+    </div>
+    <div class="rc-statements-row">
       <div>
         <h3>كشوف التسوية المعزولة حسب العملة / النطاق</h3>
         <div class="statements">
@@ -3611,7 +4806,7 @@ function renderOutput(){
 
     ${suggestions.length ? `
       <details>
-        <summary>اقتراحات مطابقة للمراجعة اليدوية (${suggestions.length})</summary>
+        <summary>اقتراحات مطابقة للمراجعة اليدوية (${suggestions.length})${suggestions.filter(s => Math.round(s.sc) >= 90).length ? ` — <button class="sm primary" id="btnAcceptHighSug" style="margin-inline-start:8px">اعتماد كل المقترحات ≥ 90% (${suggestions.filter(s => Math.round(s.sc) >= 90).length})</button>` : ''}</summary>
         <div class="scroll" style="max-height:220px">
           <table>
             <thead><tr><th>العملة</th><th>فئة 1 / 2</th><th>${esc(sideTitleWithFile(0))}</th><th>المبلغ 1</th><th>${esc(sideTitleWithFile(1))}</th><th>المبلغ 2</th><th>الثقة</th><th>إجراء</th></tr></thead>
@@ -3643,14 +4838,15 @@ function renderOutput(){
 
     <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
 
-    <div class="row">
+    <div class="rc-filter-panel">
+    <div class="rc-status-chips">
       <button data-st="all" aria-pressed="${ui.statusFilter === 'all'}">الكل (${totalLines})</button>
       <button data-st="exc" aria-pressed="${ui.statusFilter === 'exc'}">كل الفوارق (${excCnt})</button>
       <button data-st="matched" aria-pressed="${ui.statusFilter === 'matched'}">كل المطابق (${matchedCnt})</button>
       ${Object.entries(STATUS_META).map(([k, m]) => `<button data-st="${k}" aria-pressed="${ui.statusFilter === k}">${m.label} (${cnt(k)})</button>`).join('')}
     </div>
 
-    <div class="row">
+    <div class="rc-controls-bar">
       <label>الفئة:
         <select id="fltCat">
           <option value="all">الكل</option>
@@ -3674,34 +4870,78 @@ function renderOutput(){
         <input type="checkbox" id="chkProtectExcel" ${cfg.protectExcel ? 'checked' : ''}> حماية وإخفاء المعادلات
       </label>
       <input type="text" id="txtExcelPass" value="${esc(cfg.excelPass)}" placeholder="كلمة مرور الحماية" title="كلمة مرور فك الحماية لأوراق Excel (يمكنك تغييرها قبل التصدير)" style="width:135px;font-size:.85rem" ${cfg.protectExcel ? '' : 'disabled'}>
-      <button class="primary" id="btnExportExcel">تنزيل تقرير Excel الشامل</button>
-      <button id="btnExportCsv">تنزيل CSV (أوفلاين)</button>
+
+    </div>
     </div>
 
-    <div class="scroll">
-      <table>
+    <div class="reconciliation-results-bar">
+      <span>عرض جدول النتائج (${filtered.length.toLocaleString('en-US')} سطر)</span>
+      <div class="mapper-zoom-bar" role="group" aria-label="التحكم في حجم عرض جدول النتائج">
+        <button type="button" id="btnResZoomOut" title="تصغير جدول النتائج">−</button>
+        <span class="zoom-val" id="resZoomLabel">${window.__resZoom || 100}%</span>
+        <button type="button" id="btnResZoomIn" title="تكبير جدول النتائج">+</button>
+        <button type="button" class="zoom-fit" id="btnResZoomFit" title="ملاءمة جميع أعمدة النتائج بدون سحب أفقي">${window.__resFit ? '✓ ملاءمة الكل' : 'ملاءمة الكل'}</button>
+      </div>
+    </div>
+    <div class="scroll reconciliation-results-scroll" id="resTableWrap" data-res-fit="${window.__resFit ? '1' : '0'}" style="--res-zoom:${(window.__resZoom || 100) / 100}">
+      <table class="reconciliation-results">
+        ${(() => {
+          const s0Cols = visibleSemanticCols(0);
+          const s1Cols = visibleSemanticCols(1);
+          const s0Count = Math.max(1, s0Cols.length);
+          const s1Count = Math.max(1, s1Cols.length);
+          const colWidths = [
+            72, 118, 92,
+            ...(s0Cols.length ? s0Cols.map(semColWidth) : [120]),
+            ...(s1Cols.length ? s1Cols.map(semColWidth) : [120]),
+            ...(M_COLS.length ? [136, 136, 132] : []),
+            165, 138, 230, 74
+          ];
+          const renderSideCells = (info, sideClass, expectedCount) => {
+            if(info.mapped.length){
+              return info.mapped.map((col, ci) => {
+                const cls = [sideClass, ci === 0 ? 'edge' : '', col.isNum ? 'num' : ''].filter(Boolean).join(' ');
+                const body = col.value !== '' ? esc(col.value) : '<span class="empty-dash">—</span>';
+                return `<td class="${cls}">${body}</td>`;
+              }).join('');
+            }
+            return Array.from({length: expectedCount}, (_, ci) =>
+              `<td class="${sideClass} empty-cell${ci === 0 ? ' edge' : ''}"><span class="empty-dash">—</span></td>`
+            ).join('');
+          };
+          return `
+        <colgroup>
+          ${(() => { const sumW = colWidths.reduce((a,b)=>a+b,0) || 1; return colWidths.map(w => `<col style="width:${(w/sumW*100).toFixed(2)}%">`).join(''); })()}
+        </colgroup>
         <thead>
           <tr>
             <th rowspan="2">تحديد / م</th>
             <th rowspan="2">الفئة</th>
             <th rowspan="2">العملة</th>
-            <th colspan="${M_COLS.length ? 3 : 2}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
-            <th colspan="${M_COLS.length ? 3 : 2}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
-            <th colspan="${M_COLS.length ? 5 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
+            <th colspan="${s0Count}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
+            <th colspan="${s1Count}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
+            <th colspan="${M_COLS.length ? 7 : 4}" class="subr subr-top edge">نتيجة المطابقة والتدقيق</th>
           </tr>
           <tr>
-            <th class="sub0 edge">المصدر / الصف</th><th class="sub0">الاسم / الحساب</th>${M_COLS.length ? '<th class="sub0 sortable" tabindex="0" data-sort="a">المبلغ 1 ⇅</th>' : ''}
-            <th class="sub1 edge">المصدر / الصف</th><th class="sub1">الاسم / الحساب</th>${M_COLS.length ? '<th class="sub1 sortable" tabindex="0" data-sort="b">المبلغ 2 ⇅</th>' : ''}
-            ${M_COLS.length ? '<th class="subr edge sortable" tabindex="0" data-sort="d">الفارق ⇅</th>' : ''}<th class="subr${M_COLS.length ? '' : ' edge'}">الحالة</th><th class="subr">القاعدة</th><th class="subr">ملاحظة المراجع</th><th class="subr">إجراء</th>
+            ${s0Cols.length ? s0Cols.map((col, ci) => `<th class="sub0${ci === 0 ? ' edge' : ''}">${esc(col.label)}</th>`).join('') : '<th class="sub0 edge">—</th>'}
+            ${s1Cols.length ? s1Cols.map((col, ci) => `<th class="sub1${ci === 0 ? ' edge' : ''}">${esc(col.label)}</th>`).join('') : '<th class="sub1 edge">—</th>'}
+            ${M_COLS.length ? '<th class="subr edge">صافي الطرف الأول</th><th class="subr">صافي الطرف الثاني</th><th class="subr sortable" tabindex="0" data-sort="d">الفارق ⇅</th>' : ''}<th class="subr${M_COLS.length ? '' : ' edge'}">الحالة</th><th class="subr">القاعدة</th><th class="subr">ملاحظة المراجع</th><th class="subr">إجراء</th>
           </tr>
         </thead>
         <tbody>
           ${slice.map((r, idx) => {
-            const aInfo = r.as.length ? sideText(r.as, 0) : {keys:'', names:'', srcs:'', lines:''};
-            const bInfo = r.bs.length ? sideText(r.bs, 1) : {keys:'', names:'', srcs:'', lines:''};
+            if(!Array.isArray(r?.as) || !Array.isArray(r?.bs)){
+              const missingSides = [!Array.isArray(r?.as) ? 'الأول' : '', !Array.isArray(r?.bs) ? 'الثاني' : ''].filter(Boolean).join(' و');
+              keySafetyWarnings.push(`سجل نتيجة غير مكتمل (${r?.gKey || 'بدون معرّف'}): بيانات الطرف ${missingSides} ليست قائمة صفوف؛ لم تُحذف ملفات المصدر.`);
+              r.as = Array.isArray(r?.as) ? r.as : [];
+              r.bs = Array.isArray(r?.bs) ? r.bs : [];
+            }
+            const aInfo = r.as.length ? sideText(r.as, 0) : {keys:'', names:'', srcs:'', lines:'', mapped:[]};
+            const bInfo = r.bs.length ? sideText(r.bs, 1) : {keys:'', names:'', srcs:'', lines:'', mapped:[]};
             const aVal = M_COLS.length ? fromScaled(amtSum(r.as, 0, 0)) : null;
             const bVal = M_COLS.length ? fromScaled(amtSum(r.bs, 1, 0)) : null;
             const diffV = M_COLS.length && Number.isFinite(aVal) && Number.isFinite(bVal) ? Math.round((aVal - bVal) * 100) / 100 : NaN;
+            const diffCls = Number.isFinite(diffV) ? (Math.abs(diffV) < 0.005 ? 'diff-zero' : 'diff-nonzero') : '';
             const meta = STATUS_META[r.st];
             const canPickA = r.as.length > 0 && r.bs.length === 0;
             const canPickB = r.bs.length > 0 && r.as.length === 0;
@@ -3709,24 +4949,22 @@ function renderOutput(){
             const pickIdB = canPickB ? r.bs.map(d => d.id).join(',') : '';
             const isChecked = (canPickA && r.as.every(d => ui.selA.has(d.id))) || (canPickB && r.bs.every(d => ui.selB.has(d.id)));
             const rowNo = (ui.page - 1) * ui.pageSize + idx + 1;
+            const totalCols = 3 + s0Count + s1Count + (M_COLS.length ? 7 : 4);
             return `<tr class="first">
               <td class="ctr">${(canPickA || canPickB) ? `<input type="checkbox" data-pick="${canPickA ? 'A' : 'B'}" data-ids="${esc(canPickA ? pickIdA : pickIdB)}" ${isChecked ? 'checked' : ''}> ` : ''}${rowNo}</td>
               <td class="ctr">${esc(r.cat)}</td>
               <td class="ctr">${esc(r.part)}</td>
-              <td class="s0 edge">${r.as.length ? `${esc(aInfo.srcs)} <small>(${esc(aInfo.lines)})</small>` : ''}</td>
-              <td class="s0">${esc(aInfo.names)}</td>
-              ${M_COLS.length ? `<td class="s0 num">${r.as.length ? fmtNum(aVal) : ''}</td>` : ''}
-              <td class="s1 edge">${r.bs.length ? `${esc(bInfo.srcs)} <small>(${esc(bInfo.lines)})</small>` : ''}</td>
-              <td class="s1">${esc(bInfo.names)}</td>
-              ${M_COLS.length ? `<td class="s1 num">${r.bs.length ? fmtNum(bVal) : ''}</td>` : ''}
-              ${M_COLS.length ? `<td class="num edge"><strong>${fmtNum(diffV)}</strong></td>` : ''}
-              <td class="ctr ${meta.cls}${M_COLS.length ? '' : ' edge'}">${meta.label}${r.as.length > 1 || r.bs.length > 1 ? `<br><button class="sm" data-expand="${idx}" aria-expanded="false">التفاصيل (${r.as.length} / ${r.bs.length})</button>` : ''}</td>
+              ${renderSideCells(aInfo, 's0', s0Count)}
+              ${renderSideCells(bInfo, 's1', s1Count)}
+              ${M_COLS.length ? `<td class="num edge">${r.as.length ? fmtNum(aVal) : '<span class="empty-dash">—</span>'}</td><td class="num">${r.bs.length ? fmtNum(bVal) : '<span class="empty-dash">—</span>'}</td><td class="num ${diffCls}"><strong>${Number.isFinite(diffV) ? fmtNum(diffV) : '—'}</strong></td>` : ''}
+              <td class="ctr${M_COLS.length ? '' : ' edge'}"><span class="status-pill ${meta.cls}">${meta.label}</span>${r.as.length > 1 || r.bs.length > 1 ? `<div style="margin-top:5px"><button class="sm" data-expand="${idx}" aria-expanded="false">التفاصيل (${r.as.length} / ${r.bs.length})</button></div>` : ''}</td>
               <td class="ctr"><small>${esc(r.rule)}${r.conf ? ` (${r.conf}%)` : ''}</small></td>
               <td><span class="note-edit" data-edit-note="${esc(r.gKey)}" title="اضغط لتعديل ملاحظة المراجع">${esc(r.customNote || r.why || 'إضافة ملاحظة...')}</span></td>
-              <td class="ctr">${(r.as.length && r.bs.length) ? `<button class="sm danger" data-unlink="${esc(r.gKey)}">فك</button>` : ''}</td>
-            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${M_COLS.length ? 14 : 11}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
+              <td class="ctr">${(r.as.length && r.bs.length) ? `<button class="sm danger" data-unlink="${esc(r.gKey)}">فك</button>` : '<span class="empty-dash">—</span>'}</td>
+            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${totalCols}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
           }).join('')}
-        </tbody>
+        </tbody>`;
+        })()}
       </table>
     </div>
 
@@ -3771,6 +5009,16 @@ function renderOutput(){
     exportCsvFallback();
   });
   $('btnExportCsv').onclick = exportCsvFallback;
+  const syncResZoom = () => {
+    const w = $('resTableWrap'), l = $('resZoomLabel'), fb = $('btnResZoomFit');
+    const z = window.__resZoom || 100, f = Boolean(window.__resFit);
+    if(w){ w.style.setProperty('--res-zoom', String(z / 100)); w.dataset.resFit = f ? '1' : '0'; }
+    if(l) l.textContent = z + '%';
+    if(fb) fb.textContent = f ? '✓ ملاءمة الكل' : 'ملاءمة الكل';
+  };
+  if($('btnResZoomIn')) $('btnResZoomIn').onclick = () => { window.__resFit = false; window.__resZoom = Math.min(125, (window.__resZoom || 100) + 10); syncResZoom(); };
+  if($('btnResZoomOut')) $('btnResZoomOut').onclick = () => { window.__resZoom = Math.max(60, (window.__resZoom || 100) - 10); syncResZoom(); };
+  if($('btnResZoomFit')) $('btnResZoomFit').onclick = () => { window.__resFit = !window.__resFit; window.__resZoom = window.__resFit ? 80 : 100; syncResZoom(); };
 
   out.querySelectorAll('[data-pick]').forEach(cb => {
     cb.onchange = () => {
@@ -3814,6 +5062,22 @@ function renderOutput(){
       b.setAttribute('aria-expanded', !hidden);
     };
   });
+  if($('btnAcceptHighSug')){
+    $('btnAcceptHighSug').onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      const usedA = new Set(), usedB = new Set();
+      let added = 0;
+      suggestions.filter(s => Math.round(s.sc) >= 90).forEach(s => {
+        const aIds = s.a.rows.map(d => d.id), bIds = s.b.rows.map(d => d.id);
+        if(aIds.some(id => usedA.has(id)) || bIds.some(id => usedB.has(id))) return;
+        aIds.forEach(id => usedA.add(id));
+        bIds.forEach(id => usedB.add(id));
+        manualPairs.push({aIds, bIds, note: `اعتماد جماعي تلقائي (تشابه ${Math.round(s.sc)}%)`});
+        added++;
+      });
+      if(added) runReconciliation();
+    };
+  }
   out.querySelectorAll('[data-accept-sug]').forEach(btn => {
     btn.onclick = () => {
       const s = suggestions[+btn.dataset.acceptSug];
@@ -3858,7 +5122,7 @@ async function exportExcelReport(){
     c.border = o.tot ? bTot : bThin;
     c.alignment = {vertical:'middle', horizontal: o.center ? 'center' : 'right', wrapText: !!o.wrap, readingOrder:'rtl'};
     if(o.fill) c.fill = fill(o.fill);
-    c.font = {name:'Arial', size: o.size || 10, bold: !!o.bold, color:{argb: o.color || 'FF1F2937'}};
+    c.font = {name:'Arial', size: o.size || 10, bold: o.bold !== false, color:{argb: o.color || 'FF172033'}};
     if(o.fmt) c.numFmt = o.fmt;
   };
 
@@ -3874,22 +5138,63 @@ async function exportExcelReport(){
   const wsNew  = wb.addWorksheet('الطرف الثاني',   {views:[{rightToLeft:true, state:'frozen', ySplit:1}]});
   const wsDiff = wb.addWorksheet('الفوارق',        {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsMast = wb.addWorksheet('الخلاصة',        {views:[{rightToLeft:true, state:'frozen', xSplit:2, ySplit:2}]});
+  // The summary must expose every semantic field approved for each side independently.
+  const excelSemanticCols0 = getSemanticDisplayColumns(0);
+  const excelSemanticCols1 = getSemanticDisplayColumns(1);
+  const showSource0 = getSideFileCount(0) > 1;
+  const showSource1 = getSideFileCount(1) > 1;
+  const excelColLetter = n => { let s=''; while(n){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
+  // Visible summary columns contain only approved fields for each party.
+  // Legacy source/name/debit/credit values are retained in hidden helper columns for formulas/audit.
+  const excelCols = {
+    cat:1,currency:2,
+    source0:showSource0?3:null,
+    sem0Start:3+(showSource0?1:0),
+    source1:3+(showSource0?1:0)+excelSemanticCols0.length,
+    sem1Start:3+(showSource0?1:0)+excelSemanticCols0.length+(showSource1?1:0),
+  };
+  excelCols.total0=excelCols.sem1Start+excelSemanticCols1.length;
+  excelCols.total1=excelCols.total0+1;
+  excelCols.diffNet=excelCols.total1+1;
+  excelCols.status=excelCols.diffNet+1;
+  excelCols.rule=excelCols.status+1;
+  excelCols.note=excelCols.rule+1;
+  const excelSummaryLastCol=excelCols.note;
+  const excelHelperStart=excelSummaryLastCol+1;
+  Object.assign(excelCols,{
+    src0:excelHelperStart,name0:excelHelperStart+1,debit0:excelHelperStart+2,credit0:excelHelperStart+3,
+    src1:excelHelperStart+4,name1:excelHelperStart+5,debit1:excelHelperStart+6,credit1:excelHelperStart+7
+  });
+  const excelHelperLastCol=excelHelperStart+7;
   const wsCtrl = wb.addWorksheet('فحص_الرقابي',    {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsSrc  = wb.addWorksheet('مصادر_البيانات', {views:[{rightToLeft:true, state:'frozen', ySplit:3}]});
   const wsList = wb.addWorksheet('قوائم_المساعد',  {state:'veryHidden'});
 
-  // ---- الخلاصة (بدون عمود المرجع — مع إظهار اسم الملف بجوار الطرف الأول والثاني) ----
-  wsMast.mergeCells('A1:B1'); wsMast.getCell('A1').value = 'التصنيف والعملة'; styleCell(wsMast.getCell('A1'), {center:true, bold:true, color:'FFFFFFFF', fill:'FF143577'});
-  wsMast.mergeCells('C1:F1'); wsMast.getCell('C1').value = side0Title; styleCell(wsMast.getCell('C1'), {center:true, bold:true, fill:'FFFCE4D6', wrap:true});
-  wsMast.mergeCells('G1:J1'); wsMast.getCell('G1').value = side1Title; styleCell(wsMast.getCell('G1'), {center:true, bold:true, fill:'FFE2EFDA', wrap:true});
-  wsMast.mergeCells('K1:M1'); wsMast.getCell('K1').value = 'الفارق'; styleCell(wsMast.getCell('K1'), {center:true, bold:true, fill:'FFFFC000'});
-  wsMast.mergeCells('N1:P1'); wsMast.getCell('N1').value = 'النتيجة والتدقيق'; styleCell(wsMast.getCell('N1'), {center:true, bold:true, color:'FFFFFFFF', fill:'FF2D3C4B'});
-  wsMast.getRow(1).height = 34;
+  // ---- الخلاصة: عرض الحقول المعتمدة فقط داخل كل طرف ----
+  const c0Start=excelCols.source0||excelCols.sem0Start, c0End=excelCols.sem0Start+Math.max(1,excelSemanticCols0.length)-1;
+  const c1Start=excelCols.source1||excelCols.sem1Start, c1End=excelCols.sem1Start+Math.max(1,excelSemanticCols1.length)-1;
+  const resultStart=excelCols.total0, resultEnd=excelCols.note;
+  wsMast.mergeCells(1,1,1,2); wsMast.getCell(1,1).value='التصنيف والعملة'; styleCell(wsMast.getCell(1,1),{center:true,bold:true,color:'FFFFFFFF',fill:'FF143577'});
+  if(excelSemanticCols0.length){wsMast.mergeCells(1,c0Start,1,c0End);wsMast.getCell(1,c0Start).value=side0Title;styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});}
+  else {wsMast.getCell(1,c0Start).value=side0Title;styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});}
+  if(excelSemanticCols1.length){wsMast.mergeCells(1,c1Start,1,c1End);wsMast.getCell(1,c1Start).value=side1Title;styleCell(wsMast.getCell(1,c1Start),{center:true,bold:true,fill:'FFE2EFDA',wrap:true});}
+  else {wsMast.getCell(1,c1Start).value=side1Title;styleCell(wsMast.getCell(1,c1Start),{center:true,bold:true,fill:'FFE2EFDA',wrap:true});}
+  wsMast.mergeCells(1,resultStart,1,resultEnd);wsMast.getCell(1,resultStart).value='نتيجة المطابقة والتدقيق';styleCell(wsMast.getCell(1,resultStart),{center:true,bold:true,color:'FFFFFFFF',fill:'FF2D3C4B'});
+  wsMast.getRow(1).height=38;
 
-  const rH2 = wsMast.addRow(['الفئة','العملة / النطاق','المصدر 1','الاسم / الحساب 1','مدين 1','دائن 1','المصدر 2','الاسم / الحساب 2','مدين 2','دائن 2','فارق مدين','فارق دائن','صافي الفارق','التصنيف','القاعدة','ملاحظة']);
-  rH2.height = 26;
-  rH2.eachCell(c => styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill:'FF1F4E78'}));
-
+  const headers=['الفئة','العملة / النطاق',
+    ...(showSource0?['المصدر']:[]),
+    ...(excelSemanticCols0.length?excelSemanticCols0.map(col=>col.label):['لا توجد حقول معتمدة']),
+    ...(showSource1?['المصدر']:[]),
+    ...(excelSemanticCols1.length?excelSemanticCols1.map(col=>col.label):['لا توجد حقول معتمدة']),
+    'صافي الطرف الأول','صافي الطرف الثاني','صافي الفارق','التصنيف','القاعدة','ملاحظة'];
+  const rH2=wsMast.addRow(headers);rH2.height=32;
+  rH2.eachCell((cell,ci)=>{
+    const side0=ci>=c0Start&&ci<=c0Start+Math.max(1,excelSemanticCols0.length)-1;
+    const side1=ci>=c1Start&&ci<=c1Start+Math.max(1,excelSemanticCols1.length)-1;
+    styleCell(cell,{center:true,bold:true,color:'FFFFFFFF',fill:side0?'FFB85C38':side1?'FF4F8A63':'FF1F4E78',wrap:true});
+  });
+  ['مصدر الطرف الأول','اسم الطرف الأول','مدين الطرف الأول','دائن الطرف الأول','مصدر الطرف الثاني','اسم الطرف الثاني','مدين الطرف الثاني','دائن الطرف الثاني'].forEach((h,i)=>{wsMast.getCell(2,excelHelperStart+i).value=h;});
   const excRows = [];
   const getSideDC = (rows, s) => {
     if(!hasAmt) return [null, null];
@@ -3899,7 +5204,7 @@ async function exportExcelReport(){
     return net >= 0 ? [net || null, null] : [null, Math.abs(net)];
   };
   const getSideLabel = (rows, s) => ({
-    src: [...new Set(rows.map(rowSourceDisplay).filter(Boolean))].join(' + '),
+    src: [...new Set(rows.map(d => rowSourceDisplay(d, s)).filter(Boolean))].join(' + '),
     nm: [...new Set(rows.map(d => resolveEntityName(d, s)).filter(Boolean))].join(' — ')
   });
 
@@ -3911,33 +5216,117 @@ async function exportExcelReport(){
     const [dr2, cr2] = rec.bs.length ? getSideDC(rec.bs, 1) : [null, null];
     const hasInvalidSide = (rec.as.length && (dr1 === 'غير مكتمل' || cr1 === 'غير مكتمل')) || (rec.bs.length && (dr2 === 'غير مكتمل' || cr2 === 'غير مكتمل'));
     const diffNet = hasInvalidSide ? 'غير مكتمل' : Math.round((((dr1||0)-(cr1||0)) - ((dr2||0)-(cr2||0))) * 100) / 100;
-    const row = wsMast.addRow([
-      rec.cat, rec.part,
-      s0.src, s0.nm, dr1, cr1,
-      s1.src, s1.nm, dr2, cr2,
-      hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND(N(E${rNum})-N(I${rNum}),2)`, result: Math.round(((dr1||0)-(dr2||0))*100)/100},
-      hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND(N(F${rNum})-N(J${rNum}),2)`, result: Math.round(((cr1||0)-(cr2||0))*100)/100},
-      hasInvalidSide ? 'غير مكتمل' : {formula: `ROUND((N(E${rNum})-N(F${rNum}))-(N(I${rNum})-N(J${rNum})),2)`, result: diffNet},
-      STATUS_META[rec.st].label, rec.rule, [rec.customNote, rec.why, hasInvalidSide ? 'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.' : ''].filter(Boolean).join(' — ')
-    ]);
+    const isNumericSemCol = (sideIdx, col) => ['debit','credit','balance'].includes(col.key) || F[sideIdx]?.cols?.[col.index]?.type === 'num';
+    const formatSemColVal = (rows, sideIdx, col) => {
+      if(!rows.length) return '';
+      if(isNumericSemCol(sideIdx, col)){
+        let sumS = 0, hasAny = false, bad = false;
+        for(const d of rows){
+          const raw = d?.r?.[col.index];
+          if(isBlankOrDash(raw)) continue;
+          const parsed = parseMoney(raw);
+          if(parsed === null){ bad = true; break; }
+          sumS += parsed; hasAny = true;
+        }
+        if(bad) return 'غير مقروء';
+        return hasAny ? fromScaled(sumS) : '';
+      }
+      return [...new Set(rows.map(d => String(d?.r?.[col.index] ?? '').trim()).filter(Boolean))].join(' + ');
+    };
+    const semanticValues0 = excelSemanticCols0.map(col => formatSemColVal(rec.as, 0, col));
+    const semanticValues1 = excelSemanticCols1.map(col => formatSemColVal(rec.bs, 1, col));
+    const numSemColIndices = new Set();
+    excelSemanticCols0.forEach((col, i) => { if(isNumericSemCol(0, col)) numSemColIndices.add(excelCols.sem0Start + i); });
+    excelSemanticCols1.forEach((col, i) => { if(isNumericSemCol(1, col)) numSemColIndices.add(excelCols.sem1Start + i); });
+    const net0=hasInvalidSide?'غير مكتمل':Math.round(((dr1||0)-(cr1||0))*100)/100;
+    const net1=hasInvalidSide?'غير مكتمل':Math.round(((dr2||0)-(cr2||0))*100)/100;
+    const rowValues=[
+      rec.cat,rec.part,
+      ...(showSource0?[s0.src]:[]),
+      ...(excelSemanticCols0.length?semanticValues0:['']),
+      ...(showSource1?[s1.src]:[]),
+      ...(excelSemanticCols1.length?semanticValues1:['']),
+      net0,net1,hasInvalidSide?'غير مكتمل':{formula:`ROUND(${excelColLetter(excelCols.total0)}${rNum}-${excelColLetter(excelCols.total1)}${rNum},2)`,result:diffNet},
+      STATUS_META[rec.st].label,rec.rule,[rec.customNote,rec.why,hasInvalidSide?'تنبيه: يوجد مبلغ غير مقروء؛ لم يُحتسب كصفر.':''].filter(Boolean).join(' — '),
+      s0.src,s0.nm,dr1,cr1,s1.src,s1.nm,dr2,cr2
+    ];
+    const row=wsMast.addRow(rowValues);
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {
-      center: [1,2,14,15].includes(ci),
-      fmt: [5,6,9,10,11,12,13].includes(ci) ? NUM_FMT : undefined,
-      fill: ci === 14 ? ST_BG[rec.st] : (idx % 2 ? 'FFF7F9FC' : undefined)
+      bold: false,
+      center: [excelCols.cat,excelCols.currency,excelCols.status,excelCols.rule].includes(ci),
+      fmt: ([excelCols.total0,excelCols.total1,excelCols.diffNet].includes(ci) || numSemColIndices.has(ci)) ? NUM_FMT : undefined,
+      fill: ci === excelCols.status ? ST_BG[rec.st] : (idx % 2 ? 'FFF7F9FC' : undefined)
     }));
     if(STATUS_META[rec.st].isExc) excRows.push({cat: rec.cat, part: rec.part, absDiff: Number.isFinite(diffNet) ? Math.abs(diffNet) : Number.POSITIVE_INFINITY, rNum, st: rec.st, invalid: hasInvalidSide});
   });
 
-  const totRow = wsMast.addRow(['الإجمالي (SUBTOTAL)', '', '', '',
-    {formula:`SUBTOTAL(9,E3:E${LAST_ROW})`}, {formula:`SUBTOTAL(9,F3:F${LAST_ROW})`}, '', '',
-    {formula:`SUBTOTAL(9,I3:I${LAST_ROW})`}, {formula:`SUBTOTAL(9,J3:J${LAST_ROW})`},
-    {formula:`SUBTOTAL(9,K3:K${LAST_ROW})`}, {formula:`SUBTOTAL(9,L3:L${LAST_ROW})`}, {formula:`SUBTOTAL(9,M3:M${LAST_ROW})`}, '', '', ''
-  ]);
-  totRow.height = 24;
-  totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[5,6,9,10,11,12,13].includes(ci)?NUM_FMT:undefined}));
-  wsMast.autoFilter = `A2:P${LAST_ROW}`;
-  wsMast.columns = [22,14,22,36,15,15,22,36,15,15,14,14,15,22,24,44].map(w => ({width:w}));
-  appendFormalFooter(wsMast, 'A', 'P', wsMast.rowCount + 2);
+  if(allParts.length <= 1){
+    const totalValues=Array(excelHelperLastCol).fill('');
+    totalValues[0]='الإجمالي (SUBTOTAL)';
+    for(const col of [excelCols.total0,excelCols.total1,excelCols.diffNet,excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1]){
+      const letter=excelColLetter(col);totalValues[col-1]={formula:`SUBTOTAL(9,${letter}3:${letter}${LAST_ROW})`};
+    }
+    const totRow=wsMast.addRow(totalValues);
+    totRow.height = 24;
+    totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[excelCols.total0,excelCols.total1,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
+  }else{
+    allParts.forEach(partVal => {
+      const partRows = ordered.filter(r => r.part === partVal);
+      const t0Val = Math.round(partRows.reduce((s, r) => {
+        const [d1, c1] = r.as.length ? getSideDC(r.as, 0) : [0, 0];
+        return s + (typeof d1 === 'number' ? d1 : 0) - (typeof c1 === 'number' ? c1 : 0);
+      }, 0) * 100) / 100;
+      const t1Val = Math.round(partRows.reduce((s, r) => {
+        const [d2, c2] = r.bs.length ? getSideDC(r.bs, 1) : [0, 0];
+        return s + (typeof d2 === 'number' ? d2 : 0) - (typeof c2 === 'number' ? c2 : 0);
+      }, 0) * 100) / 100;
+      const totalValues = Array(excelHelperLastCol).fill('');
+      totalValues[0] = `إجمالي العملة (${partVal})`;
+      totalValues[1] = partVal;
+      const lT0 = excelColLetter(excelCols.total0), lT1 = excelColLetter(excelCols.total1), lDf = excelColLetter(excelCols.diffNet);
+      totalValues[excelCols.total0 - 1] = {formula: `SUMIFS(${lT0}3:${lT0}${LAST_ROW},$B$3:$B$${LAST_ROW},"${partVal}")`, result: t0Val};
+      totalValues[excelCols.total1 - 1] = {formula: `SUMIFS(${lT1}3:${lT1}${LAST_ROW},$B$3:$B$${LAST_ROW},"${partVal}")`, result: t1Val};
+      totalValues[excelCols.diffNet - 1] = {formula: `SUMIFS(${lDf}3:${lDf}${LAST_ROW},$B$3:$B$${LAST_ROW},"${partVal}")`, result: Math.round((t0Val - t1Val) * 100) / 100};
+      const totRow = wsMast.addRow(totalValues);
+      totRow.height = 24;
+      totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci<=2, fill:'FFD9E1F2', fmt:[excelCols.total0,excelCols.total1,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
+    });
+  }
+  wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
+  wsMast.columns=[
+    22,14,
+    ...(showSource0?[30]:[]),
+    ...(excelSemanticCols0.length?excelSemanticCols0.map(()=>22):[22]),
+    ...(showSource1?[30]:[]),
+    ...(excelSemanticCols1.length?excelSemanticCols1.map(()=>22):[22]),
+    17,17,17,22,24,44,
+    24,36,15,15,24,36,15,15
+  ].map(w=>({width:w}));
+  // Keep all helper columns visible (referenced by Dashboard & Summary formulas — zero hidden columns).
+  for(let col=excelHelperStart;col<=excelHelperLastCol;col++) wsMast.getColumn(col).hidden=false;
+  // Match the browser's grouped, readable comparison grid in Excel: wrapped text,
+  // consistent vertical alignment, row spacing, and clear cell borders.
+  wsMast.eachRow({includeEmpty:true}, (row, rowNumber) => {
+    if(rowNumber >= 3 && rowNumber <= LAST_ROW) row.height = 34;
+    row.eachCell({includeEmpty:true}, cell => {
+      cell.alignment = {
+        ...(cell.alignment || {}),
+        vertical: 'middle',
+        horizontal: [excelCols.cat,excelCols.currency,excelCols.total0,excelCols.total1,excelCols.diffNet,excelCols.status,excelCols.rule].includes(cell.col) ? 'center' : 'right',
+        wrapText: ![excelCols.total0,excelCols.total1,excelCols.diffNet].includes(cell.col)
+      };
+      cell.border = {
+        top: {style:'thin', color:{argb:'FFD9E2F0'}},
+        left: {style:'thin', color:{argb:'FFD9E2F0'}},
+        bottom: {style:'thin', color:{argb:'FFD9E2F0'}},
+        right: {style:'thin', color:{argb:'FFD9E2F0'}}
+      };
+    });
+  });
+  wsMast.getRow(1).height = 38;
+  wsMast.getRow(2).height = 32;
+
+  appendFormalFooter(wsMast, 'A', excelColLetter(excelSummaryLastCol), wsMast.rowCount + 2);
 
   // ---- الفوارق ----
   excRows.sort((a, b) => a.part.localeCompare(b.part) || b.absDiff - a.absDiff);
@@ -3955,12 +5344,12 @@ async function exportExcelReport(){
   excRows.forEach((ex, idx) => {
     const r = 4 + idx, kr = ex.rNum, row = wsDiff.getRow(r);
     row.values = [
-      {formula:`الخلاصة!N${kr}`}, {formula:`الخلاصة!A${kr}`}, {formula:`الخلاصة!B${kr}`},
-      {formula:`IF(الخلاصة!C${kr}<>"",الخلاصة!C${kr},الخلاصة!G${kr})`},
-      {formula:`IF(الخلاصة!D${kr}<>"",الخلاصة!D${kr},الخلاصة!H${kr})`},
-      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!E${kr})-N(الخلاصة!F${kr})`},
-      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!I${kr})-N(الخلاصة!J${kr})`},
-      {formula:`الخلاصة!M${kr}`}, {formula:`الخلاصة!P${kr}`}
+      {formula:`الخلاصة!${excelColLetter(excelCols.status)}${kr}`}, {formula:`الخلاصة!A${kr}`}, {formula:`الخلاصة!B${kr}`},
+      {formula:`IF(الخلاصة!${excelColLetter(excelCols.src0)}${kr}<>"",الخلاصة!${excelColLetter(excelCols.src0)}${kr},الخلاصة!${excelColLetter(excelCols.src1)}${kr})`},
+      {formula:`IF(الخلاصة!${excelColLetter(excelCols.name0)}${kr}<>"",الخلاصة!${excelColLetter(excelCols.name0)}${kr},الخلاصة!${excelColLetter(excelCols.name1)}${kr})`},
+      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!${excelColLetter(excelCols.debit0)}${kr})-N(الخلاصة!${excelColLetter(excelCols.credit0)}${kr})`},
+      ex.invalid ? 'غير مكتمل' : {formula:`N(الخلاصة!${excelColLetter(excelCols.debit1)}${kr})-N(الخلاصة!${excelColLetter(excelCols.credit1)}${kr})`},
+      {formula:`الخلاصة!${excelColLetter(excelCols.diffNet)}${kr}`}, {formula:`الخلاصة!${excelColLetter(excelCols.note)}${kr}`}
     ];
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {center:[1,2,3].includes(ci), fmt:[6,7,8].includes(ci)?NUM_FMT:undefined, fill:ci===1?ST_BG[ex.st]:(idx%2?'FFF7F9FC':undefined)}));
   });
@@ -4029,18 +5418,24 @@ async function exportExcelReport(){
 
   // ---- الطرف الأول & الطرف الثاني ----
   const writeSrcSheet = (ws, sideIdx) => {
-    const hdr = ['الفئة المستنتجة', 'المستوى', 'المصدر', 'الصف', ...F[sideIdx].names];
-    const rh = ws.addRow(hdr); rh.height = 24;
-    rh.eachCell(c => styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill: sideIdx === 0 ? 'FF1D5F8A' : 'FF6D3B7D'}));
-    F[sideIdx].data.forEach((d, idx) => {
-      const row = ws.addRow([d._cat || '', d._level || '', rowSourceDisplay(d), d.line, ...d.r.map(showVal)]);
-      row.eachCell({includeEmpty:true}, (c, ci) => {
-        const isNum = ci >= 5 && F[sideIdx].cols[ci - 5]?.type === 'num';
-        styleCell(c, {center:[2,4].includes(ci), fmt:isNum?NUM_FMT:undefined, fill:idx%2?'FFF7F9FC':undefined});
+    const semanticExtras=getSemanticDisplayColumns(sideIdx);
+    const useSelected=semanticExtras.length>0;
+    const displayFields=useSelected?semanticExtras:F[sideIdx].names.map((name,index)=>({label:name,index,raw:true}));
+    const hdr=['الفئة المستنتجة','المستوى','الملف','الورقة','المصدر','صف المصدر',...displayFields.map(x=>x.label)];
+    const rh=ws.addRow(hdr);rh.height=28;
+    rh.eachCell(c=>styleCell(c,{center:true,bold:true,color:'FFFFFFFF',fill:sideIdx===0?'FF1D5F8A':'FF6D3B7D'}));
+    displayFields.forEach((x,i)=>{const cell=rh.getCell(7+i);cell.fill=fill(useSelected?'FF075985':(sideIdx===0?'FF1D5F8A':'FF6D3B7D'));cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};});
+    F[sideIdx].data.forEach((d,idx)=>{
+      const values=displayFields.map(x=>showVal(d.r[x.index]??''));
+      const row=ws.addRow([d._cat||'',d._level||'',d.file||'',d.sheet||'',rowSourceDisplay(d),d.line,...values]);
+      row.eachCell({includeEmpty:true},(cell,ci)=>{
+        const field=ci>=7?displayFields[ci-7]:null;
+        const sourceCol=field&&!field.raw?F[sideIdx].cols[field.index]:field?.raw?F[sideIdx].cols[field.index]:null;
+        styleCell(cell,{center:[2,4,6].includes(ci),fmt:sourceCol?.type==='num'?NUM_FMT:undefined,fill:idx%2?'FFF7F9FC':undefined});
       });
     });
-    ws.autoFilter = `A1:${ws.getColumn(hdr.length).letter}${F[sideIdx].data.length + 1}`;
-    ws.columns = hdr.map((_, i) => ({width: i < 3 ? 22 : i === 3 ? 8 : 20}));
+    ws.autoFilter=`A1:${ws.getColumn(hdr.length).letter}${F[sideIdx].data.length+1}`;
+    ws.columns=hdr.map((_,i)=>({width:i<2?20:i===2?30:i===3?20:i===4?26:i===5?10:22}));
   };
   writeSrcSheet(wsOld, 0);
   writeSrcSheet(wsNew, 1);
@@ -4057,15 +5452,34 @@ async function exportExcelReport(){
     sH1.getCell(i + 1).value = t; styleCell(sH1.getCell(i + 1), {center:true, bold:true, color:'FFFFFFFF', fill:'FF1F4E78'});
   });
   sH1.height = 24;
+  const partTotalsCache = new Map();
   allParts.forEach((p, idx) => {
     const r = 4 + idx, row = wsSum.getRow(r);
+    const pRows = ordered.filter(x => x.part === p);
+    let d0 = 0, c0 = 0, d1 = 0, c1 = 0;
+    pRows.forEach(x => {
+      const [aD, aC] = x.as.length ? getSideDC(x.as, 0) : [0, 0];
+      const [bD, bC] = x.bs.length ? getSideDC(x.bs, 1) : [0, 0];
+      if(typeof aD === 'number') d0 += aD;
+      if(typeof aC === 'number') c0 += aC;
+      if(typeof bD === 'number') d1 += bD;
+      if(typeof bC === 'number') c1 += bC;
+    });
+    const r2 = v => Math.round(v * 100) / 100;
+    d0 = r2(d0); c0 = r2(c0); d1 = r2(d1); c1 = r2(c1);
+    const n0 = r2(d0 - c0), n1 = r2(d1 - c1), nDiff = r2(n0 - n1);
+    partTotalsCache.set(p, {d0, c0, d1, c1, n0, n1, nDiff});
     row.values = [
       p,
-      {formula:`SUMIFS(الخلاصة!$E$3:$E$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$F$3:$F$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$I$3:$I$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`SUMIFS(الخلاصة!$J$3:$J$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`},
-      {formula:`B${r}-D${r}`}, {formula:`C${r}-E${r}`}, {formula:`B${r}-C${r}`}, {formula:`D${r}-E${r}`}, {formula:`H${r}-I${r}`}
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit0)}$3:$${excelColLetter(excelCols.debit0)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`, result: d0},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit0)}$3:$${excelColLetter(excelCols.credit0)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`, result: c0},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit1)}$3:$${excelColLetter(excelCols.debit1)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`, result: d1},
+      {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit1)}$3:$${excelColLetter(excelCols.credit1)}$${LAST_ROW},الخلاصة!$B$3:$B$${LAST_ROW},$A${r})`, result: c1},
+      {formula:`B${r}-D${r}`, result: r2(d0 - d1)},
+      {formula:`C${r}-E${r}`, result: r2(c0 - c1)},
+      {formula:`B${r}-C${r}`, result: n0},
+      {formula:`D${r}-E${r}`, result: n1},
+      {formula:`H${r}-I${r}`, result: nDiff}
     ];
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {center:ci===1, bold:ci===1||ci===10, fmt:ci>=2?NUM_FMT:undefined, fill:idx%2?'FFF7F9FC':undefined}));
   });
@@ -4077,12 +5491,16 @@ async function exportExcelReport(){
   sH2.height = 24;
   allCats.forEach((cat, idx) => {
     const r = mStart + 1 + idx, row = wsSum.getRow(r), vals = [cat];
+    const catRows = ordered.filter(x => x.cat === cat);
+    const counts = stKeys.map(k => catRows.filter(x => x.st === k).length);
     stKeys.forEach((_, si) => {
       const colL = wsSum.getColumn(si + 2).letter;
-      vals.push({formula:`COUNTIFS(الخلاصة!$A$3:$A$${LAST_ROW},$A${r},الخلاصة!$N$3:$N$${LAST_ROW},${colL}$${mStart})`});
+      vals.push({formula:`COUNTIFS(الخلاصة!$A$3:$A$${LAST_ROW},$A${r},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},${colL}$${mStart})`, result: counts[si]});
     });
-    vals.push({formula:`SUM(B${r}:I${r})`});
-    vals.push({formula:`IFERROR((B${r}+C${r}+D${r}+E${r})/J${r},0)`});
+    const totC = counts.reduce((a, b) => a + b, 0);
+    const matchC = counts[0] + counts[1] + counts[2] + counts[3];
+    vals.push({formula:`SUM(B${r}:I${r})`, result: totC});
+    vals.push({formula:`IFERROR((B${r}+C${r}+D${r}+E${r})/J${r},0)`, result: totC ? matchC / totC : 0});
     row.values = vals;
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {center:true, bold:ci===1||ci>=10, fmt:ci===11?'0.0%':(ci>=2?'#,##0':undefined), fill:idx%2?'FFF7F9FC':undefined}));
   });
@@ -4105,7 +5523,7 @@ async function exportExcelReport(){
   wsDash.getRow(4).height = 24;
 
   const baseCrit = `الخلاصة!$A$3:$A$${LAST_ROW},IF($C$5="الكل","<>§",$C$5),الخلاصة!$B$3:$B$${LAST_ROW},IF($E$5="الكل","<>§",$E$5)`;
-  const fullCrit = `${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},IF($G$5="الكل","<>§",$G$5)`;
+  const fullCrit = `${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},IF($G$5="الكل","<>§",$G$5)`;
 
   wsDash.getCell('B5').value = 'الفئة:'; styleCell(wsDash.getCell('B5'), {bold:true, center:true});
   wsDash.getCell('C5').value = 'الكل'; styleCell(wsDash.getCell('C5'), {bold:true, center:true, fill:'FFDCE5F5', color:'FF143577'});
@@ -4120,7 +5538,7 @@ async function exportExcelReport(){
   wsDash.getCell('G5').dataValidation = {type:'list', allowBlank:false, formulae:[`'قوائم_المساعد'!$C$1:$C$${stKeys.length + 1}`]};
 
   wsDash.getCell('H5').value = {formula:`COUNTIFS(${fullCrit})`}; styleCell(wsDash.getCell('H5'), {bold:true, center:true, fill:'FFE2EFDA', color:'FF1E5631', fmt:'#,##0'});
-  wsDash.getCell('I5').value = {formula:`SUMIFS(الخلاصة!$M$3:$M$${LAST_ROW},${fullCrit})`}; styleCell(wsDash.getCell('I5'), {bold:true, fill:'FFFFF2CC', color:'FF7F6000', fmt:NUM_FMT});
+  wsDash.getCell('I5').value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.diffNet)}$3:$${excelColLetter(excelCols.diffNet)}$${LAST_ROW},${fullCrit})`}; styleCell(wsDash.getCell('I5'), {bold:true, fill:'FFFFF2CC', color:'FF7F6000', fmt:NUM_FMT});
   wsDash.getRow(5).height = 26;
   wsDash.getRow(6).height = 10;
 
@@ -4129,21 +5547,22 @@ async function exportExcelReport(){
   const hitRowsAExport = ordered.reduce((n,r) => n + (['exact','alias','grouped','reclass'].includes(r.st) ? r.as.length : 0), 0);
   const hitRowsBExport = ordered.reduce((n,r) => n + (['exact','alias','grouped','reclass'].includes(r.st) ? r.bs.length : 0), 0);
   const rowCoverageExport = ((totalRowsAExport ? hitRowsAExport / totalRowsAExport : 0) + (totalRowsBExport ? hitRowsBExport / totalRowsBExport : 0)) / ((totalRowsAExport && totalRowsBExport) ? 2 : 1);
+  const stCnt = k => ordered.filter(x => x.st === k).length;
   const kpiCards = [
-    ['B', 'إجمالي المجموعات', `COUNTIFS(${baseCrit})`, 'FF363B44', 'FFE9EAEC', '#,##0'],
-    ['C', 'مطابق تماماً', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق تماماً")`, 'FF217A4B', 'FFE2EFDA', '#,##0'],
-    ['D', 'باختلاف / إجمالاً', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق باختلاف الاسم")+COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق إجمالاً")`, 'FF1D4799', 'FFE8EEF9', '#,##0'],
-    ['E', 'إعادة تصنيف', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"مطابق (إعادة تصنيف)")`, 'FF0F5C52', 'FFD9F2EE', '#,##0'],
-    ['F', 'فروق رصيد', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"فرق في الرصيد")`, 'FF7F6000', 'FFFFF2CC', '#,##0'],
-    ['G', 'أول / ثاني فقط', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"في الطرف الأول فقط")+COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"في الطرف الثاني فقط")`, 'FFA61C24', 'FFFDE5E6', '#,##0'],
-    ['H', 'رصيد صفري', `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},"رصيد صفري لم يرحل")`, 'FF5B6470', 'FFEEF0F2', '#,##0'],
-    ['I', 'نسبة مجموعات المطابقة', `IFERROR((C8+D8+E8)/B8,0)`, 'FF143577', 'FFDCE5F5', '0.0%'],
-    ['J', 'تغطية السجلات', rowCoverageExport, 'FF0F5C52', 'FFD9F2EE', '0.0%']
+    ['B', 'إجمالي المجموعات', `COUNTIFS(${baseCrit})`, N, 'FF363B44', 'FFE9EAEC', '#,##0'],
+    ['C', 'مطابق تماماً', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق تماماً")`, stCnt('exact'), 'FF217A4B', 'FFE2EFDA', '#,##0'],
+    ['D', 'باختلاف / إجمالاً', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق باختلاف الاسم")+COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق إجمالاً")`, stCnt('alias') + stCnt('grouped'), 'FF1D4799', 'FFE8EEF9', '#,##0'],
+    ['E', 'إعادة تصنيف', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"مطابق (إعادة تصنيف)")`, stCnt('reclass'), 'FF0F5C52', 'FFD9F2EE', '#,##0'],
+    ['F', 'فروق رصيد', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"فرق في الرصيد")`, stCnt('diff'), 'FF7F6000', 'FFFFF2CC', '#,##0'],
+    ['G', 'أول / ثاني فقط', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"في الطرف الأول فقط")+COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"في الطرف الثاني فقط")`, stCnt('onlyA') + stCnt('onlyB'), 'FFA61C24', 'FFFDE5E6', '#,##0'],
+    ['H', 'رصيد صفري', `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},"رصيد صفري لم يرحل")`, stCnt('zero'), 'FF5B6470', 'FFEEF0F2', '#,##0'],
+    ['I', 'نسبة مجموعات المطابقة', `IFERROR((C8+D8+E8)/B8,0)`, N ? (stCnt('exact') + stCnt('alias') + stCnt('grouped') + stCnt('reclass')) / N : 0, 'FF143577', 'FFDCE5F5', '0.0%'],
+    ['J', 'تغطية السجلات', rowCoverageExport, rowCoverageExport, 'FF0F5C52', 'FFD9F2EE', '0.0%']
   ];
   wsDash.getRow(7).height = 24; wsDash.getRow(8).height = 38;
-  kpiCards.forEach(([col, lbl, fml, hbg, vbg, nfmt]) => {
+  kpiCards.forEach(([col, lbl, fml, resVal, hbg, vbg, nfmt]) => {
     wsDash.getCell(col + '7').value = lbl; styleCell(wsDash.getCell(col + '7'), {center:true, bold:true, color:'FFFFFFFF', fill:hbg});
-    wsDash.getCell(col + '8').value = typeof fml === 'string' ? {formula: fml} : fml;
+    wsDash.getCell(col + '8').value = typeof fml === 'string' ? {formula: fml, result: resVal} : fml;
     styleCell(wsDash.getCell(col + '8'), {center:true, bold:true, size:17, color:hbg, fill:vbg, fmt:nfmt});
   });
   wsDash.getRow(9).height = 10;
@@ -4153,24 +5572,27 @@ async function exportExcelReport(){
   ['الحالة','العدد','النسبة'].forEach((t, i) => { const c = wsDash.getCell(11, 2 + i); c.value = t; styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill:'FF1D4799'}); });
   stKeys.forEach((k, idx) => {
     const r = 12 + idx;
+    const stCnt = ordered.filter(row => row.st === k).length;
+    const stPct = N ? stCnt / N : 0;
     wsDash.getCell(r, 2).value = STATUS_META[k].label; styleCell(wsDash.getCell(r, 2), {fill: ST_BG[k]});
-    wsDash.getCell(r, 3).value = {formula: `COUNTIFS(${baseCrit},الخلاصة!$N$3:$N$${LAST_ROW},B${r})`}; styleCell(wsDash.getCell(r, 3), {center:true, fmt:'#,##0'});
-    wsDash.getCell(r, 4).value = {formula: `IFERROR(C${r}/$C$20,0)`}; styleCell(wsDash.getCell(r, 4), {center:true, fmt:'0.0%'});
+    wsDash.getCell(r, 3).value = {formula: `COUNTIFS(${baseCrit},الخلاصة!$${excelColLetter(excelCols.status)}$3:$${excelColLetter(excelCols.status)}$${LAST_ROW},B${r})`, result: stCnt}; styleCell(wsDash.getCell(r, 3), {center:true, fmt:'#,##0'});
+    wsDash.getCell(r, 4).value = {formula: `IFERROR(C${r}/$C$20,0)`, result: stPct}; styleCell(wsDash.getCell(r, 4), {center:true, fmt:'0.0%'});
   });
   wsDash.getCell(20, 2).value = 'الإجمالي'; styleCell(wsDash.getCell(20, 2), {tot:true, bold:true, center:true, fill:'FFD9E1F2'});
-  wsDash.getCell(20, 3).value = {formula:'SUM(C12:C19)'}; styleCell(wsDash.getCell(20, 3), {tot:true, bold:true, center:true, fill:'FFD9E1F2', fmt:'#,##0'});
-  wsDash.getCell(20, 4).value = {formula:'SUM(D12:D19)'}; styleCell(wsDash.getCell(20, 4), {tot:true, bold:true, center:true, fill:'FFD9E1F2', fmt:'0.0%'});
+  wsDash.getCell(20, 3).value = {formula:'SUM(C12:C19)', result: N}; styleCell(wsDash.getCell(20, 3), {tot:true, bold:true, center:true, fill:'FFD9E1F2', fmt:'#,##0'});
+  wsDash.getCell(20, 4).value = {formula:'SUM(D12:D19)', result: N ? 1 : 0}; styleCell(wsDash.getCell(20, 4), {tot:true, bold:true, center:true, fill:'FFD9E1F2', fmt:'0.0%'});
 
   wsDash.getCell('F10').value = 'صافي الأرصدة حسب العملة (يتحدث مع فلتر الفئة)';
   styleCell(wsDash.getCell('F10'), {bold:true, size:12, color:'FF143577'});
   ['العملة / النطاق','صافي الأول','صافي الثاني','صافي الفارق'].forEach((t, i) => { const c = wsDash.getCell(11, 6 + i); c.value = t; styleCell(c, {center:true, bold:true, color:'FFFFFFFF', fill:'FF1D4799'}); });
   allParts.forEach((p, idx) => {
     const r = 12 + idx;
+    const pc = partTotalsCache.get(p) || {n0:0, n1:0, nDiff:0};
     const cc = `الخلاصة!$A$3:$A$${LAST_ROW},IF($C$5="الكل","<>§",$C$5),الخلاصة!$B$3:$B$${LAST_ROW},F${r}`;
     wsDash.getCell(r, 6).value = p; styleCell(wsDash.getCell(r, 6), {center:true, bold:true});
-    wsDash.getCell(r, 7).value = {formula:`SUMIFS(الخلاصة!$E$3:$E$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$F$3:$F$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 7), {fmt:NUM_FMT});
-    wsDash.getCell(r, 8).value = {formula:`SUMIFS(الخلاصة!$I$3:$I$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$J$3:$J$${LAST_ROW},${cc})`}; styleCell(wsDash.getCell(r, 8), {fmt:NUM_FMT});
-    wsDash.getCell(r, 9).value = {formula:`ROUND(G${r}-H${r},2)`}; styleCell(wsDash.getCell(r, 9), {bold:true, fmt:NUM_FMT});
+    wsDash.getCell(r, 7).value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit0)}$3:$${excelColLetter(excelCols.debit0)}$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit0)}$3:$${excelColLetter(excelCols.credit0)}$${LAST_ROW},${cc})`, result: pc.n0}; styleCell(wsDash.getCell(r, 7), {bold:false, fmt:NUM_FMT});
+    wsDash.getCell(r, 8).value = {formula:`SUMIFS(الخلاصة!$${excelColLetter(excelCols.debit1)}$3:$${excelColLetter(excelCols.debit1)}$${LAST_ROW},${cc})-SUMIFS(الخلاصة!$${excelColLetter(excelCols.credit1)}$3:$${excelColLetter(excelCols.credit1)}$${LAST_ROW},${cc})`, result: pc.n1}; styleCell(wsDash.getCell(r, 8), {bold:false, fmt:NUM_FMT});
+    wsDash.getCell(r, 9).value = {formula:`ROUND(G${r}-H${r},2)`, result: pc.nDiff}; styleCell(wsDash.getCell(r, 9), {bold:true, fmt:NUM_FMT});
   });
 
   const chartRow0 = Math.max(21, 13 + allParts.length);
@@ -4204,6 +5626,84 @@ async function exportExcelReport(){
   }
   appendFormalFooter(wsDash, 'B', 'J', dashFooterRow);
   wsDash.columns = [3,24,18,16,16,22,18,18,18,16].map(w => ({width:w}));
+
+  // ---- Unified high-contrast Excel palette across every visible report sheet ----
+  const REPORT_PALETTE = {
+    navy:'FF1E3A5F', slate:'FF334155', orange:'FFB45309', orangeSoft:'FFFFF1E6',
+    orangeText:'FF78350F', green:'FF166534', greenSoft:'FFE8F5E9', greenText:'FF14532D',
+    result:'FF1E3A5F', resultSoft:'FFE8EEF7', ink:'FF172033',
+    line:'FFB8C4D3', stripe:'FFF1F5F9', white:'FFFFFFFF'
+  };
+  const solidFill = argb => ({type:'pattern',pattern:'solid',fgColor:{argb}});
+  const paintReportCell = (cell, fillColor, fontColor=REPORT_PALETTE.white, size=10) => {
+    cell.fill=solidFill(fillColor);
+    cell.font={...(cell.font||{}),name:'Arial',size,bold:true,color:{argb:fontColor}};
+    cell.alignment={...(cell.alignment||{}),vertical:'middle',wrapText:true};
+    cell.border={
+      top:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      bottom:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      left:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      right:{style:'thin',color:{argb:REPORT_PALETTE.line}}
+    };
+  };
+  const paintHeaderRow = (ws,rowNo,lastCol,color=REPORT_PALETTE.navy) => {
+    const row=ws.getRow(rowNo);
+    row.height=Math.max(row.height||0,30);
+    for(let ci=1;ci<=lastCol;ci++) paintReportCell(row.getCell(ci),color,REPORT_PALETTE.white,10);
+  };
+  [wsDash,wsSum,wsOld,wsNew,wsDiff,wsMast,wsCtrl,wsSrc].forEach(ws=>{
+    ws.views=[{...(ws.views?.[0]||{}),rightToLeft:true,showGridLines:false}];
+    ws.eachRow({includeEmpty:false},row=>row.eachCell({includeEmpty:false},cell=>{
+      cell.font={...(cell.font||{}),name:'Arial',bold:Boolean(cell.font?.bold),color:{argb:cell.font?.color?.argb||REPORT_PALETTE.ink}};
+      cell.border={
+        top:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        bottom:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        left:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        right:{style:'thin',color:{argb:REPORT_PALETTE.line}}
+      };
+    }));
+  });
+
+  // Party sheets: strongly separated orange / green identity.
+  paintHeaderRow(wsOld,1,wsOld.columnCount,REPORT_PALETTE.orange);
+  paintHeaderRow(wsNew,1,wsNew.columnCount,REPORT_PALETTE.green);
+  // Other report tables use a consistent dark navy header with white labels.
+  paintHeaderRow(wsSum,3,10);
+  paintHeaderRow(wsSum,mStart,11);
+  paintHeaderRow(wsDiff,3,9);
+  paintHeaderRow(wsCtrl,3,10);
+  paintHeaderRow(wsSrc,3,12);
+
+  // Main conclusion sheet: dark group bands and distinct, high-contrast field headers.
+  paintReportCell(wsMast.getCell(1,1),REPORT_PALETTE.slate,REPORT_PALETTE.white,10);
+  paintReportCell(wsMast.getCell(1,c0Start),REPORT_PALETTE.orange,REPORT_PALETTE.white,11);
+  paintReportCell(wsMast.getCell(1,c1Start),REPORT_PALETTE.green,REPORT_PALETTE.white,11);
+  paintReportCell(wsMast.getCell(1,resultStart),REPORT_PALETTE.result,REPORT_PALETTE.white,11);
+  for(let ci=1;ci<=excelSummaryLastCol;ci++){
+    const cell=wsMast.getCell(2,ci);
+    const in0=ci>=c0Start&&ci<=c0End;
+    const in1=ci>=c1Start&&ci<=c1End;
+    paintReportCell(cell,in0?REPORT_PALETTE.orange:in1?REPORT_PALETTE.green:REPORT_PALETTE.navy,REPORT_PALETTE.white,10);
+  }
+  wsMast.getRow(1).height=42;
+  wsMast.getRow(2).height=36;
+
+  // Improve readability of alternating records without overriding exception/status colors.
+  [wsMast,wsOld,wsNew,wsDiff,wsCtrl,wsSrc,wsSum].forEach(ws=>{
+    ws.eachRow({includeEmpty:false},(row,rowNo)=>{
+      if(rowNo<=3) return;
+      row.eachCell({includeEmpty:false},cell=>{
+        if(!cell.fill || cell.fill.type!=='pattern' || !cell.fill.fgColor?.argb){
+          if(rowNo%2===0) cell.fill=solidFill(REPORT_PALETTE.stripe);
+        }
+        cell.font={...(cell.font||{}),name:'Arial',bold:Boolean(cell.font?.bold),color:{argb:cell.font?.color?.argb||REPORT_PALETTE.ink}};
+      });
+    });
+  });
+  // Make the main dashboard title and section labels unmistakable.
+  paintReportCell(wsDash.getCell('B2'),REPORT_PALETTE.navy,REPORT_PALETTE.white,18);
+  paintReportCell(wsDash.getCell('B4'),REPORT_PALETTE.result,REPORT_PALETTE.white,11);
+  paintHeaderRow(wsDash,11,9);
 
   stampWorkbook(wb);
   if(cfg.protectExcel) await protectWorkbookFormulas(wb, wsDash, cfg.excelPass);
@@ -4299,11 +5799,23 @@ function rebuildSides(){
   [0, 1].forEach(s => {
     const active = P[s].filter(p => !p.off);
     F[s] = active.length ? mergeSideParts(active) : null;
+    if(F[s] && inlineColumnMappingTouched[s]){
+      const mapped={};
+      INLINE_SEMANTIC_FIELDS.forEach(([key,label])=>{
+        const idx=F[s].names.findIndex(name=>normKey(name)===normKey(label));
+        if(idx>=0)mapped[key]=String(idx);
+      });
+      semanticColumnMap[s]=mapped;
+    }
   });
   renderPreFlight();
   updateStartButtons();
   if(F[0] && F[1]){
     autoGuessMapping();
+    if(inlineColumnMappingTouched.some(Boolean)){
+      pairs=[];
+      applySemanticColumnMapping({render:false});
+    }
     applyDocType();
     renderMapping();
     markStale();
@@ -4319,6 +5831,9 @@ function rebuildSides(){
 async function handleFiles(side, fileList){
   const files = [...fileList];
   if(!files.length) return;
+  semanticColumnMap[side] = null;
+  selectedFileName[side]=null;
+  selectedSourceKey[side]=null;
   $('i' + side).innerHTML = '<div class="sheet-item">جاري قراءة وفحص الملفات...</div>';
   const parts = [];
   let curName = '';
@@ -4332,6 +5847,7 @@ async function handleFiles(side, fileList){
         const baseAutoExcluded = multi && (SUMMARY_SHEET_RE.test(sh.sheet) || analysed.data.length === 0);
         parts.push({
           side, fileName: file.name, sheetName: sh.sheet,
+          sourceKey: JSON.stringify([side,file.name,sh.sheet,parts.filter(x=>x.fileName===file.name&&x.sheetName===sh.sheet).length]),
           label: sh.sheet ? `${file.name} › ${sh.sheet}` : file.name,
           rawObj: sh, off: baseAutoExcluded, baseAutoExcluded, autoExcluded: baseAutoExcluded,
           scopeDecision: 'auto', scopeReason: '', ...analysed
@@ -4354,6 +5870,24 @@ async function handleFiles(side, fileList){
 }
 
 $('btnStartTop').onclick = triggerManualStart;
+const filesWorkspace = $('filesWorkspace');
+const expandFilesButton = $('btnExpandFiles');
+function syncFilesWorkspaceLabel(){
+  const active = document.fullscreenElement === filesWorkspace || filesWorkspace.classList.contains('rc-files-expanded');
+  expandFilesButton.textContent = active ? 'إنهاء عرض الشاشة الكاملة' : '⛶ توسيع مساحة العمل';
+  expandFilesButton.setAttribute('aria-pressed', String(active));
+}
+// Use an in-page expanded workspace rather than the Fullscreen API.
+ // Fullscreen requests are commonly denied inside embedded/cross-origin frames.
+expandFilesButton.addEventListener('click', () => {
+  const expanded = filesWorkspace.classList.toggle('rc-files-expanded');
+  if(!expanded && document.fullscreenElement === filesWorkspace && document.exitFullscreen){
+    document.exitFullscreen().catch(()=>{});
+  }
+  syncFilesWorkspaceLabel();
+});
+document.addEventListener('fullscreenchange', syncFilesWorkspaceLabel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expandedColumnMapperSide!==null)setColumnMapperExpanded(expandedColumnMapperSide,false);});
 initGuide();
 const setTheme = t => { document.documentElement.dataset.theme = t; if(!GUEST_SESSION_MODE) writeStoredPreference('mutabaqa_theme', t); };
 function syncCenterAppearance(){
@@ -4379,7 +5913,13 @@ $('btnTheme').onclick = () => {
 };
 [0, 1].forEach(side => {
   const inp = $('f' + side), drop = $('drop' + side);
-  inp.onchange = e => handleFiles(side, e.target.files);
+  // Keep the native file input as a transparent overlay on the drop zone.
+  // This avoids blocked programmatic file-picker clicks inside embedded browsers.
+  inp.onchange = e => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = ''; // allow selecting the same file again in the next attempt
+    if(selected.length) handleFiles(side, selected);
+  };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
   drop.ondragleave = () => drop.classList.remove('drag');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(side, e.dataTransfer.files); };

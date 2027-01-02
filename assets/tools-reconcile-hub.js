@@ -74,7 +74,9 @@
         universalRouteRestore = { originalUrl: originalUrl, canonicalPath: canonicalPath };
       }
       frame.title = 'محرك المطابقة الشامل';
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=7';
+      frame.setAttribute('allow', 'fullscreen');
+      frame.setAttribute('allowfullscreen', '');
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=14';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;min-height:720px;height:780px;border:0;border-radius:0;background:transparent;overflow:hidden;';
@@ -104,6 +106,7 @@
     shell.appendChild(header);
     root.textContent = '';
     root.appendChild(shell);
+
     function showGuestShareControls(){
       if(!g.TG||!g.TG.loggedIn||!g.TG.loggedIn()||!g.TG.getIdToken)return;
       var base=String((g.TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/$/,'');
