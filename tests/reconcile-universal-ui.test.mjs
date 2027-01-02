@@ -45,6 +45,11 @@ test('embedded reconciler measures main safely, avoids vh feedback, and has vali
   assert.match(source, /tg-universal-reconciler-height/);
   assert.match(source, /protectWorkbookFormulas/);
   assert.match(source, /rowSourceDisplay/);
+  assert.match(source, /data-expand-column-mapper/);
+  assert.match(source, /function setColumnMapperExpanded\(side, expanded\)/);
+  assert.match(source, /rc-column-mapper-expanded/);
+  assert.match(source, /e\.key==='Escape'/);
+  assert.match(source, /إنهاء ملء الشاشة/);
   assert.match(source, /\.drop-file-input\{display:block!important;position:absolute;inset:0/);
   assert.match(source, /e\.target\.value = ''; \/\/ allow selecting the same file again/);
   assert.match(source, /\+'<div class="source-semantic-pickers">/);
