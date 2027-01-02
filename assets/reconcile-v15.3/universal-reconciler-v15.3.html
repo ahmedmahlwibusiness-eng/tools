@@ -4133,8 +4133,8 @@ async function exportExcelReport(){
   const wsList = wb.addWorksheet('قوائم_المساعد',  {state:'veryHidden'});
 
   // ---- الخلاصة: عرض الحقول المعتمدة فقط داخل كل طرف ----
-  const c0Start=excelCols.sem0Start, c0End=excelCols.sem0Start+Math.max(1,excelSemanticCols0.length)-1;
-  const c1Start=excelCols.sem1Start, c1End=excelCols.sem1Start+Math.max(1,excelSemanticCols1.length)-1;
+  const c0Start=excelCols.source0||excelCols.sem0Start, c0End=excelCols.sem0Start+Math.max(1,excelSemanticCols0.length)-1;
+  const c1Start=excelCols.source1||excelCols.sem1Start, c1End=excelCols.sem1Start+Math.max(1,excelSemanticCols1.length)-1;
   const resultStart=excelCols.total0, resultEnd=excelCols.note;
   wsMast.mergeCells(1,1,1,2); wsMast.getCell(1,1).value='التصنيف والعملة'; styleCell(wsMast.getCell(1,1),{center:true,bold:true,color:'FFFFFFFF',fill:'FF143577'});
   if(excelSemanticCols0.length){wsMast.mergeCells(1,c0Start,1,c0End);wsMast.getCell(1,c0Start).value=side0Title;styleCell(wsMast.getCell(1,c0Start),{center:true,bold:true,fill:'FFFCE4D6',wrap:true});}
