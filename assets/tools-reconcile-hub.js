@@ -75,7 +75,8 @@
       }
       frame.title = 'محرك المطابقة الشامل';
       frame.setAttribute('allow', 'fullscreen');
-      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=11';
+      frame.setAttribute('allowfullscreen', '');
+      frame.src = 'assets/reconcile-v15.3/universal-reconciler-v15.3.html?v=12';
       frame.loading = 'eager';
       frame.setAttribute('referrerpolicy', 'same-origin');
       frame.style.cssText = 'display:block;width:100%;min-height:720px;height:780px;border:0;border-radius:0;background:transparent;overflow:hidden;';
