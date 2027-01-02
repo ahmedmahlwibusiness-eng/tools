@@ -4521,6 +4521,84 @@ async function exportExcelReport(){
   appendFormalFooter(wsDash, 'B', 'J', dashFooterRow);
   wsDash.columns = [3,24,18,16,16,22,18,18,18,16].map(w => ({width:w}));
 
+  // ---- Unified high-contrast Excel palette across every visible report sheet ----
+  const REPORT_PALETTE = {
+    navy:'FF1E3A5F', slate:'FF334155', orange:'FFB45309', orangeSoft:'FFFFF1E6',
+    orangeText:'FF78350F', green:'FF166534', greenSoft:'FFE8F5E9', greenText:'FF14532D',
+    result:'FF1E3A5F', resultSoft:'FFE8EEF7', ink:'FF172033',
+    line:'FFB8C4D3', stripe:'FFF1F5F9', white:'FFFFFFFF'
+  };
+  const solidFill = argb => ({type:'pattern',pattern:'solid',fgColor:{argb}});
+  const paintReportCell = (cell, fillColor, fontColor=REPORT_PALETTE.white, size=10) => {
+    cell.fill=solidFill(fillColor);
+    cell.font={...(cell.font||{}),name:'Arial',size,bold:true,color:{argb:fontColor}};
+    cell.alignment={...(cell.alignment||{}),vertical:'middle',wrapText:true};
+    cell.border={
+      top:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      bottom:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      left:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+      right:{style:'thin',color:{argb:REPORT_PALETTE.line}}
+    };
+  };
+  const paintHeaderRow = (ws,rowNo,lastCol,color=REPORT_PALETTE.navy) => {
+    const row=ws.getRow(rowNo);
+    row.height=Math.max(row.height||0,30);
+    for(let ci=1;ci<=lastCol;ci++) paintReportCell(row.getCell(ci),color,REPORT_PALETTE.white,10);
+  };
+  [wsDash,wsSum,wsOld,wsNew,wsDiff,wsMast,wsCtrl,wsSrc].forEach(ws=>{
+    ws.views=[{...(ws.views?.[0]||{}),rightToLeft:true,showGridLines:false}];
+    ws.eachRow({includeEmpty:false},row=>row.eachCell({includeEmpty:false},cell=>{
+      cell.font={...(cell.font||{}),name:'Arial',bold:true,color:{argb:cell.font?.color?.argb||REPORT_PALETTE.ink}};
+      cell.border={
+        top:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        bottom:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        left:{style:'thin',color:{argb:REPORT_PALETTE.line}},
+        right:{style:'thin',color:{argb:REPORT_PALETTE.line}}
+      };
+    }));
+  });
+
+  // Party sheets: strongly separated orange / green identity.
+  paintHeaderRow(wsOld,1,wsOld.columnCount,REPORT_PALETTE.orange);
+  paintHeaderRow(wsNew,1,wsNew.columnCount,REPORT_PALETTE.green);
+  // Other report tables use a consistent dark navy header with white labels.
+  paintHeaderRow(wsSum,3,10);
+  paintHeaderRow(wsSum,mStart,11);
+  paintHeaderRow(wsDiff,3,9);
+  paintHeaderRow(wsCtrl,3,10);
+  paintHeaderRow(wsSrc,3,12);
+
+  // Main conclusion sheet: dark group bands and distinct, high-contrast field headers.
+  paintReportCell(wsMast.getCell(1,1),REPORT_PALETTE.slate,REPORT_PALETTE.white,10);
+  paintReportCell(wsMast.getCell(1,c0Start),REPORT_PALETTE.orange,REPORT_PALETTE.white,11);
+  paintReportCell(wsMast.getCell(1,c1Start),REPORT_PALETTE.green,REPORT_PALETTE.white,11);
+  paintReportCell(wsMast.getCell(1,resultStart),REPORT_PALETTE.result,REPORT_PALETTE.white,11);
+  for(let ci=1;ci<=excelSummaryLastCol;ci++){
+    const cell=wsMast.getCell(2,ci);
+    const in0=ci>=c0Start&&ci<=c0End;
+    const in1=ci>=c1Start&&ci<=c1End;
+    paintReportCell(cell,in0?REPORT_PALETTE.orange:in1?REPORT_PALETTE.green:REPORT_PALETTE.navy,REPORT_PALETTE.white,10);
+  }
+  wsMast.getRow(1).height=42;
+  wsMast.getRow(2).height=36;
+
+  // Improve readability of alternating records without overriding exception/status colors.
+  [wsMast,wsOld,wsNew,wsDiff,wsCtrl,wsSrc,wsSum].forEach(ws=>{
+    ws.eachRow({includeEmpty:false},(row,rowNo)=>{
+      if(rowNo<=3) return;
+      row.eachCell({includeEmpty:false},cell=>{
+        if(!cell.fill || cell.fill.type!=='pattern' || !cell.fill.fgColor?.argb){
+          if(rowNo%2===0) cell.fill=solidFill(REPORT_PALETTE.stripe);
+        }
+        cell.font={...(cell.font||{}),name:'Arial',bold:true,color:{argb:cell.font?.color?.argb||REPORT_PALETTE.ink}};
+      });
+    });
+  });
+  // Make the main dashboard title and section labels unmistakable.
+  paintReportCell(wsDash.getCell('B2'),REPORT_PALETTE.navy,REPORT_PALETTE.white,18);
+  paintReportCell(wsDash.getCell('B4'),REPORT_PALETTE.result,REPORT_PALETTE.white,11);
+  paintHeaderRow(wsDash,11,9);
+
   stampWorkbook(wb);
   if(cfg.protectExcel) await protectWorkbookFormulas(wb, wsDash, cfg.excelPass);
   downloadBlob(new Blob([await wb.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), 'تقرير-المطابقة-الشامل-v15.3.xlsx');
