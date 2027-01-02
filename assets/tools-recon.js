@@ -598,6 +598,13 @@ function reconTool(node){
     });
     expandFiles.setAttribute('aria-label','توسيع مساحة تحديد أعمدة الملفين');
     expandFiles.setAttribute('title','عرض الملفين بعرض الشاشة لتسهيل تحديد الأعمدة');
+    function syncExpandLabel(){
+      var active=document.fullscreenElement===fileArea||fileArea.classList.contains('rc-files-expanded');
+      expandFiles.textContent=active?'إنهاء عرض الشاشة الكاملة':'توسيع مساحة تحديد الأعمدة';
+      expandFiles.setAttribute('aria-pressed',String(active));
+    }
+    document.addEventListener('fullscreenchange',syncExpandLabel);
+    expandFiles.addEventListener('click',function(){window.setTimeout(syncExpandLabel,0);});
     var mapToolbar=el('div',{'class':'rc-map-toolbar'},[
       el('div',{},[
         el('b',{text:'تحديد أعمدة الملفات'}),
