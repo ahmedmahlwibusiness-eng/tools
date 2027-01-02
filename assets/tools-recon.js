@@ -203,15 +203,31 @@ function reconTool(node){
     }
     var sr=el('input',{type:'number',min:'1',value:String(f.start+1)});
     sr.addEventListener('change',function(){f.start=Math.max(0,(+sr.value||1)-1);prev()});
+    var mapStatus=el('div',{'class':'rc-map-status','role':'status','aria-live':'polite'});
+    function updateMapStatus(){
+      var mapped=FIELDS.filter(function(fl){return f.map[fl[0]]>=0;});
+      var used={};
+      mapped.forEach(function(fl){used[f.map[fl[0]]]=(used[f.map[fl[0]]]||0)+1;});
+      var unique=Object.keys(used).length;
+      var duplicates=Object.keys(used).filter(function(k){return used[k]>1;});
+      mapStatus.textContent='تم تحديد '+mapped.length+' من '+FIELDS.length+' حقول باستخدام '+unique+' أعمدة مصدر.';
+      mapStatus.className='rc-map-status '+(duplicates.length?'has-warning':mapped.length?'has-selection':'is-empty');
+      if(duplicates.length){
+        var names=duplicates.map(function(k){return RC.colL(Number(k)+1);});
+        mapStatus.appendChild(el('span',{'class':'rc-map-warning',text:' تنبيه: العمود '+names.join('، ')+' مرتبط بأكثر من حقل؛ راجع الاختيارات.'}));
+      }else if(!mapped.length){
+        mapStatus.appendChild(el('span',{'class':'rc-map-hint',text:' لم يتم ربط أي حقل يدوياً بعد.'}));
+      }
+    }
     var map=el('div',{'class':'rc-map'},FIELDS.map(function(fl){
       return el('label',{},[
         fl[1],
-        sel(opt,String(f.map[fl[0]]==null?-1:f.map[fl[0]]),function(v){f.map[fl[0]]=+v;prev()})
+        sel(opt,String(f.map[fl[0]]==null?-1:f.map[fl[0]]),function(v){f.map[fl[0]]=+v;prev();updateMapStatus();})
       ]);
     }));
     map.appendChild(el('label',{},['أول صف بيانات (رقمه في الملف)',sr]));
     box.appendChild(el('p',{'class':'tgt-note',text:'تُستخدم هذه الاختيارات لتوجيه قراءة الجدول:'}));
-    box.appendChild(map);box.appendChild(pv);prev();
+    box.appendChild(map);box.appendChild(mapStatus);box.appendChild(pv);prev();updateMapStatus();
     return box;
   }
   function cash(v){
@@ -677,9 +693,38 @@ function reconTool(node){
     var note=el('p',{'class':'tgt-note',text:
       'لا تُعتمد المطابقة لمجرد تشابه المبلغ؛ المرجع والعملة والاتجاه والمبلغ عناصر التحقق الأساسية. المطابقات غير المؤكدة تبقى للمراجعة اليدوية، والحركات غير المقروءة تظهر في التنبيهات.'
     });
+    var fileArea=el('div',{'class':'rc-files rc-files-workspace'},[slotEl(0),slotEl(1)]);
+    var expandFiles=btn('توسيع مساحة تحديد الأعمدة','maximize',function(){
+      if(document.fullscreenElement===fileArea){
+        if(document.exitFullscreen)document.exitFullscreen().catch(function(){});
+        return;
+      }
+      if(fileArea.classList.contains('rc-files-expanded')){
+        fileArea.classList.remove('rc-files-expanded');syncExpandLabel();return;
+      }
+      if(fileArea.requestFullscreen){
+        fileArea.requestFullscreen().catch(function(){fileArea.classList.add('rc-files-expanded');syncExpandLabel();});
+      }else{
+        fileArea.classList.add('rc-files-expanded');syncExpandLabel();
+      }
+    });
+    expandFiles.setAttribute('aria-label','توسيع مساحة تحديد أعمدة الملفين');
+    expandFiles.setAttribute('title','عرض الملفين بعرض الشاشة لتسهيل تحديد الأعمدة');
+    function syncExpandLabel(){
+      var active=document.fullscreenElement===fileArea||fileArea.classList.contains('rc-files-expanded');
+      expandFiles.textContent=active?'إنهاء عرض الشاشة الكاملة':'توسيع مساحة تحديد الأعمدة';
+      expandFiles.setAttribute('aria-pressed',String(active));
+    }
+    document.addEventListener('fullscreenchange',syncExpandLabel);
+    var mapToolbar=el('div',{'class':'rc-map-toolbar'},[
+      el('div',{},[
+        el('b',{text:'تحديد أعمدة الملفات'}),
+        el('small',{text:'وسّع مساحة العمل عند الحاجة، وتابع عداد الحقول والأعمدة لكل ملف بشكل مستقل.'})
+      ]),
+      expandFiles
+    ]);
     node.appendChild(el('div',{'class':'tgt-card'},[
-      top,analysisMode,privacyNote,aiConsent,aiBox,adv,
-      el('div',{'class':'rc-files'},[slotEl(0),slotEl(1)]),
+      top,analysisMode,privacyNote,aiConsent,aiBox,adv,mapToolbar,fileArea,
       el('div',{'class':'tgt-row'},btn('ابدأ التحليل والمطابقة','target',run,'primary')),
       prog,res
     ]));
