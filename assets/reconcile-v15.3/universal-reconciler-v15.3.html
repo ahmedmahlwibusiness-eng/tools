@@ -3899,21 +3899,21 @@ function renderOutput(){
     <div class="scroll reconciliation-results-scroll">
       <table class="reconciliation-results">
         <colgroup>
-          ${[68,130,100,170,...visibleSemanticCols(0).map(()=>155),...(M_COLS.length?[130]:[]),170,...visibleSemanticCols(1).map(()=>155),...(M_COLS.length?[120]:[]),150,140,240,72].map(w=>`<col style="width:${w}px">`).join('')}
+          ${[68,130,100,...visibleSemanticCols(0).map(()=>155),...visibleSemanticCols(1).map(()=>155),...(M_COLS.length?[140,140,130]:[130]),150,140,240,72].map(w=>`<col style="width:${w}px">`).join('')}
         </colgroup>
         <thead>
           <tr>
             <th rowspan="2">تحديد / م</th>
             <th rowspan="2">الفئة</th>
             <th rowspan="2">العملة</th>
-            <th colspan="${1+(visibleSemanticCols(0).length||1)+(M_COLS.length?1:0)}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
-            <th colspan="${1+(visibleSemanticCols(1).length||1)+(M_COLS.length?1:0)}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
-            <th colspan="${M_COLS.length ? 5 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
+            <th colspan="${Math.max(1,visibleSemanticCols(0).length)}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
+            <th colspan="${Math.max(1,visibleSemanticCols(1).length)}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
+            <th colspan="${M_COLS.length ? 6 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
           </tr>
           <tr>
-            <th class="sub0 edge">المصدر / الصف</th>${visibleSemanticCols(0).map(col=>'<th class="sub0">'+esc(col.label)+'</th>').join('') || '<th class="sub0">الاسم / الحساب</th>'}${M_COLS.length ? '<th class="sub0 sortable" tabindex="0" data-sort="a">إجمالي المطابقة 1 ⇅</th>' : ''}
-            <th class="sub1 edge">المصدر / الصف</th>${visibleSemanticCols(1).map(col=>'<th class="sub1">'+esc(col.label)+'</th>').join('') || '<th class="sub1">الاسم / الحساب</th>'}${M_COLS.length ? '<th class="sub1 sortable" tabindex="0" data-sort="b">إجمالي المطابقة 2 ⇅</th>' : ''}
-            ${M_COLS.length ? '<th class="subr edge sortable" tabindex="0" data-sort="d">الفارق ⇅</th>' : ''}<th class="subr${M_COLS.length ? '' : ' edge'}">الحالة</th><th class="subr">القاعدة</th><th class="subr">ملاحظة المراجع</th><th class="subr">إجراء</th>
+            ${visibleSemanticCols(0).map(col=>'<th class="sub0">'+esc(col.label)+'</th>').join('') || '<th class="sub0">—</th>'}
+            ${visibleSemanticCols(1).map(col=>'<th class="sub1">'+esc(col.label)+'</th>').join('') || '<th class="sub1">—</th>'}
+            ${M_COLS.length ? '<th class="subr">صافي الطرف الأول</th><th class="subr">صافي الطرف الثاني</th><th class="subr edge sortable" tabindex="0" data-sort="d">الفارق ⇅</th>' : ''}<th class="subr${M_COLS.length ? '' : ' edge'}">الحالة</th><th class="subr">القاعدة</th><th class="subr">ملاحظة المراجع</th><th class="subr">إجراء</th>
           </tr>
         </thead>
         <tbody>
@@ -3943,18 +3943,14 @@ function renderOutput(){
               <td class="ctr">${(canPickA || canPickB) ? `<input type="checkbox" data-pick="${canPickA ? 'A' : 'B'}" data-ids="${esc(canPickA ? pickIdA : pickIdB)}" ${isChecked ? 'checked' : ''}> ` : ''}${rowNo}</td>
               <td class="ctr">${esc(r.cat)}</td>
               <td class="ctr">${esc(r.part)}</td>
-              <td class="s0 edge">${r.as.length ? `${esc(aInfo.srcs)} <small>(${esc(aInfo.lines)})</small>` : ''}</td>
-              ${aInfo.mapped.length ? aInfo.mapped.map(col=>'<td class="s0">'+esc(col.value)+'</td>').join('') : '<td class="s0">'+esc(aInfo.names)+'</td>'}
-              ${M_COLS.length ? `<td class="s0 num">${r.as.length ? fmtNum(aVal) : ''}</td>` : ''}
-              <td class="s1 edge">${r.bs.length ? `${esc(bInfo.srcs)} <small>(${esc(bInfo.lines)})</small>` : ''}</td>
-              ${bInfo.mapped.length ? bInfo.mapped.map(col=>'<td class="s1">'+esc(col.value)+'</td>').join('') : '<td class="s1">'+esc(bInfo.names)+'</td>'}
-              ${M_COLS.length ? `<td class="s1 num">${r.bs.length ? fmtNum(bVal) : ''}</td>` : ''}
-              ${M_COLS.length ? `<td class="num edge"><strong>${fmtNum(diffV)}</strong></td>` : ''}
+              ${aInfo.mapped.length ? aInfo.mapped.map(col=>'<td class="s0">'+esc(col.value)+'</td>').join('') : '<td class="s0">—</td>'}
+              ${bInfo.mapped.length ? bInfo.mapped.map(col=>'<td class="s1">'+esc(col.value)+'</td>').join('') : '<td class="s1">—</td>'}
+              ${M_COLS.length ? `<td class="num">${r.as.length ? fmtNum(aVal) : ''}</td><td class="num">${r.bs.length ? fmtNum(bVal) : ''}</td><td class="num edge"><strong>${fmtNum(diffV)}</strong></td>` : ''}
               <td class="ctr ${meta.cls}${M_COLS.length ? '' : ' edge'}">${meta.label}${r.as.length > 1 || r.bs.length > 1 ? `<br><button class="sm" data-expand="${idx}" aria-expanded="false">التفاصيل (${r.as.length} / ${r.bs.length})</button>` : ''}</td>
               <td class="ctr"><small>${esc(r.rule)}${r.conf ? ` (${r.conf}%)` : ''}</small></td>
               <td><span class="note-edit" data-edit-note="${esc(r.gKey)}" title="اضغط لتعديل ملاحظة المراجع">${esc(r.customNote || r.why || 'إضافة ملاحظة...')}</span></td>
               <td class="ctr">${(r.as.length && r.bs.length) ? `<button class="sm danger" data-unlink="${esc(r.gKey)}">فك</button>` : ''}</td>
-            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${12+(visibleSemanticCols(0).length||1)+(visibleSemanticCols(1).length||1)-(M_COLS.length?0:2)}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
+            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${3+Math.max(1,visibleSemanticCols(0).length)+Math.max(1,visibleSemanticCols(1).length)+(M_COLS.length?6:4)}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
           }).join('')}
         </tbody>
       </table>
