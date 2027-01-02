@@ -177,7 +177,7 @@ main{max-width:none;width:100%;margin:0 auto}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* Keep the native file picker clickable across embedded browsers: the transparent input covers the drop zone. */
 .drop{position:relative;cursor:pointer}
-.drop-file-input{display:none!important}
+.drop-file-input{display:block!important;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:4;border:0;border-radius:inherit}.drop-cta{pointer-events:none}
 
 /* ===== HERO BANNER ===== */
 header.banner{
@@ -4829,9 +4829,13 @@ $('btnTheme').onclick = () => {
 };
 [0, 1].forEach(side => {
   const inp = $('f' + side), drop = $('drop' + side);
-  const picker = drop.querySelector('[data-file-picker="' + side + '"]');
-  picker.addEventListener('click', () => inp.click());
-  inp.onchange = e => handleFiles(side, e.target.files);
+  // Keep the native file input as a transparent overlay on the drop zone.
+  // This avoids blocked programmatic file-picker clicks inside embedded browsers.
+  inp.onchange = e => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = ''; // allow selecting the same file again in the next attempt
+    if(selected.length) handleFiles(side, selected);
+  };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
   drop.ondragleave = () => drop.classList.remove('drag');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(side, e.dataTransfer.files); };
