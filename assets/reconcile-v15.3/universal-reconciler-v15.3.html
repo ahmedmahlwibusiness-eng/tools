@@ -3908,7 +3908,7 @@ function renderOutput(){
             <th rowspan="2">العملة</th>
             <th colspan="${Math.max(1,visibleSemanticCols(0).length)}" class="sub0 edge" style="white-space:normal">${esc(sideTitleWithFile(0))}</th>
             <th colspan="${Math.max(1,visibleSemanticCols(1).length)}" class="sub1 edge" style="white-space:normal">${esc(sideTitleWithFile(1))}</th>
-            <th colspan="${M_COLS.length ? 6 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
+            <th colspan="${M_COLS.length ? 7 : 4}" class="subr edge">نتيجة المطابقة والتدقيق</th>
           </tr>
           <tr>
             ${visibleSemanticCols(0).map(col=>'<th class="sub0">'+esc(col.label)+'</th>').join('') || '<th class="sub0">—</th>'}
@@ -3950,7 +3950,7 @@ function renderOutput(){
               <td class="ctr"><small>${esc(r.rule)}${r.conf ? ` (${r.conf}%)` : ''}</small></td>
               <td><span class="note-edit" data-edit-note="${esc(r.gKey)}" title="اضغط لتعديل ملاحظة المراجع">${esc(r.customNote || r.why || 'إضافة ملاحظة...')}</span></td>
               <td class="ctr">${(r.as.length && r.bs.length) ? `<button class="sm danger" data-unlink="${esc(r.gKey)}">فك</button>` : ''}</td>
-            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${3+Math.max(1,visibleSemanticCols(0).length)+Math.max(1,visibleSemanticCols(1).length)+(M_COLS.length?6:4)}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
+            </tr>${r.as.length > 1 || r.bs.length > 1 ? `<tr class="hidden" data-detail="${idx}"><td colspan="${3+Math.max(1,visibleSemanticCols(0).length)+Math.max(1,visibleSemanticCols(1).length)+(M_COLS.length?7:4)}">${[[r.as, 0, sideTitleWithFile(0)], [r.bs, 1, sideTitleWithFile(1)]].map(([rows, s, t]) => `<div><strong>${esc(t)}</strong>${rows.map(d => `<div>${esc(rowSourceDisplay(d))} (صف ${esc(d.line)}) — ${esc(sideText([d], s).names)}${M_COLS.length ? ` — <bdi>${fmtNum(fromScaled(rowAmt(d, s, M_COLS[0][s ? 'b' : 'a'])))}</bdi>` : ''}</div>`).join('')}</div>`).join('')}</td></tr>` : ''}`;
           }).join('')}
         </tbody>
       </table>
@@ -4185,7 +4185,7 @@ async function exportExcelReport(){
     const row=wsMast.addRow(rowValues);
     row.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {
       center: [excelCols.cat,excelCols.currency,excelCols.status,excelCols.rule].includes(ci),
-      fmt: [excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(ci) ? NUM_FMT : undefined,
+      fmt: [excelCols.total0,excelCols.total1,excelCols.diffNet].includes(ci) ? NUM_FMT : undefined,
       fill: ci === excelCols.status ? ST_BG[rec.st] : (idx % 2 ? 'FFF7F9FC' : undefined)
     }));
     if(STATUS_META[rec.st].isExc) excRows.push({cat: rec.cat, part: rec.part, absDiff: Number.isFinite(diffNet) ? Math.abs(diffNet) : Number.POSITIVE_INFINITY, rNum, st: rec.st, invalid: hasInvalidSide});
@@ -4217,7 +4217,7 @@ async function exportExcelReport(){
         ...(cell.alignment || {}),
         vertical: 'middle',
         horizontal: [excelCols.cat,excelCols.currency,excelCols.total0,excelCols.total1,excelCols.diffNet,excelCols.status,excelCols.rule].includes(cell.col) ? 'center' : 'right',
-        wrapText: ![excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(cell.col)
+        wrapText: ![excelCols.total0,excelCols.total1,excelCols.diffNet].includes(cell.col)
       };
       cell.border = {
         top: {style:'thin', color:{argb:'FFD9E2F0'}},
