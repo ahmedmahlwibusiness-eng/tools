@@ -4198,7 +4198,7 @@ async function exportExcelReport(){
   }
   const totRow=wsMast.addRow(totalValues);
   totRow.height = 24;
-  totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[excelCols.debit0,excelCols.credit0,excelCols.debit1,excelCols.credit1,excelCols.diffDebit,excelCols.diffCredit,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
+  totRow.eachCell({includeEmpty:true}, (c, ci) => styleCell(c, {tot:true, bold:true, center:ci===1, fill:'FFD9E1F2', fmt:[excelCols.total0,excelCols.total1,excelCols.diffNet].includes(ci)?NUM_FMT:undefined}));
   wsMast.autoFilter = `A2:${excelColLetter(excelSummaryLastCol)}${LAST_ROW}`;
   wsMast.columns=[
     22,14,
