@@ -736,6 +736,18 @@ button[aria-pressed=true]{
 
 /* Manual semantic mapping is isolated from the reconciliation engine */
 .source-semantic-card{margin:10px 0;padding:12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--card)}
+.source-semantic-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.column-mapper-expand{white-space:nowrap;font-weight:700;border-color:var(--primary);color:var(--primary)}
+body.rc-column-mapper-modal-open{overflow:hidden!important}
+.inline-column-mapper.rc-column-mapper-expanded{position:fixed!important;inset:10px!important;z-index:100001!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0!important;padding:16px!important;display:flex!important;flex-direction:column!important;gap:10px!important;overflow:hidden!important;background:var(--card)!important;border:2px solid var(--primary)!important;border-radius:14px!important;box-shadow:0 24px 80px rgba(0,0,0,.38)!important}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-head{position:relative;flex:0 0 auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.inline-column-mapper.rc-column-mapper-expanded .source-map-status,.inline-column-mapper.rc-column-mapper-expanded .source-semantic-pickers,.inline-column-mapper.rc-column-mapper-expanded>.meta{flex:0 0 auto}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview{flex:1 1 auto;min-height:0;max-height:none!important;height:auto;overflow:auto;margin-top:0}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview table{width:max-content;min-width:100%;font-size:.9rem}
+.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview th,.inline-column-mapper.rc-column-mapper-expanded .source-semantic-preview td{padding:9px 12px}
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head{min-width:240px}
+.inline-column-mapper.rc-column-mapper-expanded .inline-map-head select{max-width:none;min-height:42px}
+
 .source-semantic-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .source-semantic-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-top:10px}
 .source-semantic-field{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:.8rem}
@@ -1780,6 +1792,7 @@ function buildRowClassifier(sideIdx){
 // ============================================================================
 // 6. APP STATE & CONFIG
 // ============================================================================
+let expandedColumnMapperSide = null;
 let P = [[], []];
 let F = [null, null];
 let pairs = [];
@@ -3186,7 +3199,7 @@ function renderInlineColumnPreview(side){
  const columnUse=new Map();assignedEntries.forEach(([key,value])=>{const k=String(value);if(!columnUse.has(k))columnUse.set(k,[]);columnUse.get(k).push(key);});
  const duplicateColumns=[...columnUse.entries()].filter(([,keys])=>keys.length>1);
  const mapStatus='<div class="source-map-status '+(duplicateColumns.length?'has-warning':'')+'"><span>تم ربط '+count+' من '+INLINE_SEMANTIC_FIELDS.length+' حقول</span><span>باستخدام '+usedColumns.size+' أعمدة مصدر</span>'+(duplicateColumns.length?'<span class="map-warning">تنبيه: يوجد عمود مستخدم لأكثر من حقل؛ راجع الربط.</span>':'<span>لا يوجد تكرار في الأعمدة المرتبطة.</span>')+'</div>';
- return '<section class="source-semantic-card inline-column-mapper"><div class="source-semantic-head"><strong>تعريف أعمدة كل ملف/شيت — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><span class="pill info">'+count+' حقول مربوطة لهذا المصدر</span></div>'+mapStatus+'<div class="source-semantic-pickers"><label>الملف <select data-source-file="'+side+'">'+fileOptions+'</select></label><label>الشيت <select data-source-sheet="'+side+'">'+sheetOptions+'</select></label></div><div class="meta">يُحفظ الربط بصورة مستقلة لهذا الشيت، وتُوحّد أسماء الحقول عند تجهيز الكشف الموحد للمطابقة.</div><div class="source-semantic-preview"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات من الشيت المحدد؛ وتبقى بقية السجلات ضمن المطابقة.</div></section>';
+ return '<section class="source-semantic-card inline-column-mapper" data-column-mapper-side="'+side+'"><div class="source-semantic-head"><strong>تعريف أعمدة كل ملف/شيت — '+(side===0?'الطرف الأول':'الطرف الثاني')+'</strong><div class="source-semantic-actions"><span class="pill info">'+count+' حقول مربوطة لهذا المصدر</span><button type="button" class="column-mapper-expand" data-expand-column-mapper="'+side+'" aria-pressed="false" title="تكبير جدول تعميد الأعمدة">⛶ ملء الشاشة</button></div></div>'+mapStatus+'<div class="source-semantic-pickers"><label>الملف <select data-source-file="'+side+'">'+fileOptions+'</select></label><label>الشيت <select data-source-sheet="'+side+'">'+sheetOptions+'</select></label></div><div class="meta">يُحفظ الربط بصورة مستقلة لهذا الشيت، وتُوحّد أسماء الحقول عند تجهيز الكشف الموحد للمطابقة.</div><div class="source-semantic-preview"><table class="semantic-preview"><thead><tr><th class="preview-meta">المصدر / الصف</th>'+columns+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(source.names.length+1)+'">لا توجد بيانات للمعاينة</td></tr>')+'</tbody></table></div><div class="meta">المعاينة تعرض أول 8 سجلات من الشيت المحدد؛ وتبقى بقية السجلات ضمن المطابقة.</div></section>';
 }
 function applyInlineColumnRole(side,sourceKey,index,key){
  const source=P[side].find(p=>p.sourceKey===sourceKey&&!p.off);
@@ -3202,6 +3215,41 @@ function applyInlineColumnRole(side,sourceKey,index,key){
  rebuildSides();
 }
 
+function setColumnMapperExpanded(side, expanded){
+  document.querySelectorAll('.inline-column-mapper.rc-column-mapper-expanded').forEach(card=>{
+    card.classList.remove('rc-column-mapper-expanded');
+    const oldButton=card.querySelector('[data-expand-column-mapper]');
+    if(oldButton){oldButton.setAttribute('aria-pressed','false');oldButton.textContent='⛶ ملء الشاشة';}
+  });
+  if(expanded){
+    const card=document.querySelector('.inline-column-mapper[data-column-mapper-side="'+side+'"]');
+    if(!card)return;
+    card.classList.add('rc-column-mapper-expanded');
+    const button=card.querySelector('[data-expand-column-mapper]');
+    if(button){button.setAttribute('aria-pressed','true');button.textContent='✕ إنهاء ملء الشاشة';}
+    expandedColumnMapperSide=Number(side);
+    document.body.classList.add('rc-column-mapper-modal-open');
+  }else{
+    expandedColumnMapperSide=null;
+    document.body.classList.remove('rc-column-mapper-modal-open');
+  }
+}
+function bindColumnMapperFullscreen(){
+  document.querySelectorAll('[data-expand-column-mapper]').forEach(button=>{
+    button.onclick=()=>{
+      const side=Number(button.dataset.expandColumnMapper);
+      const card=button.closest('.inline-column-mapper');
+      setColumnMapperExpanded(side,!card?.classList.contains('rc-column-mapper-expanded'));
+    };
+  });
+  // A column change rebuilds the preview DOM; restore the expanded side afterwards.
+  document.body.classList.remove('rc-column-mapper-modal-open');
+  if(expandedColumnMapperSide!==null){
+    const card=document.querySelector('.inline-column-mapper[data-column-mapper-side="'+expandedColumnMapperSide+'"]');
+    if(card)setColumnMapperExpanded(expandedColumnMapperSide,true);
+    else expandedColumnMapperSide=null;
+  }
+}
 function renderPreFlight(){
   [0, 1].forEach(side => {
     const box = $('i' + side);
@@ -3254,6 +3302,7 @@ function renderPreFlight(){
     box.innerHTML = scopeSummary + html + inlineColumnPreview + guessHtml + prevHtml;
   });
 
+  bindColumnMapperFullscreen();
   document.querySelectorAll('[data-inline-semantic]').forEach(el=>{
     el.onchange=()=>{
       const [side,encodedSourceKey,index]=el.dataset.inlineSemantic.split(':');
@@ -4804,6 +4853,7 @@ expandFilesButton.addEventListener('click', () => {
   syncFilesWorkspaceLabel();
 });
 document.addEventListener('fullscreenchange', syncFilesWorkspaceLabel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expandedColumnMapperSide!==null)setColumnMapperExpanded(expandedColumnMapperSide,false);});
 initGuide();
 const setTheme = t => { document.documentElement.dataset.theme = t; if(!GUEST_SESSION_MODE) writeStoredPreference('mutabaqa_theme', t); };
 function syncCenterAppearance(){
